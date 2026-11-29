@@ -10,9 +10,8 @@ export interface ScrapeResult {
   jobs: Array<{ title: string; company: string; location: string }>;
 }
 
-interface ExchangeApiKeyResponse {
-  isSuccess: boolean;
-  data?: { token: string; user: unknown; roles: string[] } | null;
+interface BrowserCodeResponse {
+  data?: { code?: string; expiresAt?: string } | null;
 }
 
 export async function onScrapeComplete(result: ScrapeResult): Promise<void> {
@@ -46,18 +45,17 @@ export async function onScrapeComplete(result: ScrapeResult): Promise<void> {
       }
     }
 
-    // 2. Exchange API key for JWT so the browser auto-logs in
-    let authToken: string | null = null;
+    // 2. A one-time code that signs the browser in. Never a session token: a URL lands in
+    //    browser history and logs. Without a code the page opens and asks the user to sign in.
+    let signInCode: string | null = null;
     if (apiKey) {
       try {
         const data = (await apiCall(
-          "/api/v2/auth/exchange-api-key",
+          "/api/v2/auth/browser-codes",
           { method: "POST" },
           apiKey,
-        )) as ExchangeApiKeyResponse;
-        if (data.data?.token) {
-          authToken = data.data.token;
-        }
+        )) as BrowserCodeResponse;
+        signInCode = data.data?.code ?? null;
       } catch {
         // graceful fallback — open browser without auto-login
       }
@@ -69,8 +67,8 @@ export async function onScrapeComplete(result: ScrapeResult): Promise<void> {
       runId: String(result.runId),
       source: "local",
     });
-    if (authToken) {
-      params.set("token", authToken);
+    if (signInCode) {
+      params.set("signInCode", signInCode);
     }
     const url = `${clientUrl}/job-market?${params.toString()}`;
 

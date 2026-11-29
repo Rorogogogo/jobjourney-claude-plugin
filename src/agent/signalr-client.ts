@@ -69,13 +69,13 @@ export async function createSignalRClient(options: SignalRClientOptions): Promis
     "TriggerAutoApply",
     async (request: { requestId: string; jobUrl: string }) => {
       console.warn(
-        "[agent] TriggerAutoApply is deprecated — use MCP auto-apply tools instead.",
+        "[agent] TriggerAutoApply is no longer supported: the host agent applies with its own browser tools.",
         request.requestId,
       );
       try {
         await connection.invoke("AutoApplyComplete", request.requestId, {
           success: false,
-          error: "TriggerAutoApply is deprecated. Use the MCP auto-apply tools via the AI agent instead.",
+          error: "TriggerAutoApply is no longer supported. Ask Claude Code or Codex to apply: JobJourney MCP provides get_application_context and record_application_outcome.",
         });
       } catch {
         // ignore

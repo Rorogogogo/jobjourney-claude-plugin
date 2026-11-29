@@ -188,6 +188,14 @@ This MCP exposes a broad JobJourney toolset. For local discovery, these are the 
 | `login_jobsite` | Save browser login state for supported sites |
 | `check_login_status` | Confirm browser login state |
 
+For applying to jobs (see [Applying to jobs](#-applying-to-jobs)):
+
+| Tool | What it does |
+|---|---|
+| `list_application_candidates` | Saved jobs to apply to, with fit score, apply URL, already-applied state and what is missing |
+| `get_application_context` | The job, profile facts, unknown facts, the CV to upload and the cover letter for one job |
+| `record_application_outcome` | Record a prepared, submitted, failed, blocked or uncertain attempt; a confirmed submission marks the job Applied |
+
 And the broader platform also includes:
 
 - job tracking
@@ -196,6 +204,23 @@ And the broader platform also includes:
 - dashboard analytics
 - coffee chat networking
 - profile and document management
+
+---
+
+## 📝 Applying to jobs
+
+The plugin doesn't drive application forms. Your agent (Claude Code with Chrome, Codex with computer use, or any host with browser tools) opens the form with its own tools and your permission. JobJourney supplies the context and records the result:
+
+1. `list_application_candidates` to pick jobs, or `save_job` for a new listing.
+2. `get_application_context` for the job: apply URL, profile facts, the CV download URL and the cover letter. Facts the profile doesn't have are listed as unknown, so the agent asks you instead of guessing.
+3. The agent fills in the form and asks you before the final submit.
+4. `record_application_outcome` with what happened. Only a submission the agent saw confirmed, or that you confirm, marks the job Applied. Other outcomes add a note and keep the status.
+
+Without browser tools, the agent can still prepare everything and record the outcome after you apply yourself.
+
+### Upgrading from 3.x
+
+4.0 removes the plugin's own form-filling browser tools: `open_application_page`, `extract_form_fields`, `fill_form_field`, `select_form_option`, `upload_resume`, `click_element`, `take_page_screenshot` and `close_browser`. Use the workflow above instead. `set_default_cv` and the browser-based discovery and login tools stay. To keep the old tools, pin 3.x: `npx -y jobjourney-claude-plugin@3`.
 
 ---
 

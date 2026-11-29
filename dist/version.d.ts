@@ -1,2 +1,2 @@
 export declare const PLUGIN_NAME = "jobjourney-claude-plugin";
-export declare const PLUGIN_VERSION = "3.2.6";
+export declare const PLUGIN_VERSION = "4.0.0-0";

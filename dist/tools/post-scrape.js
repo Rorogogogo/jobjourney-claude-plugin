@@ -26,14 +26,13 @@ export async function onScrapeComplete(result) {
                 // silently ignore — console.error corrupts stdio MCP transport
             }
         }
-        // 2. Exchange API key for JWT so the browser auto-logs in
-        let authToken = null;
+        // 2. A one-time code that signs the browser in. Never a session token: a URL lands in
+        //    browser history and logs. Without a code the page opens and asks the user to sign in.
+        let signInCode = null;
         if (apiKey) {
             try {
-                const data = (await apiCall("/api/v2/auth/exchange-api-key", { method: "POST" }, apiKey));
-                if (data.data?.token) {
-                    authToken = data.data.token;
-                }
+                const data = (await apiCall("/api/v2/auth/browser-codes", { method: "POST" }, apiKey));
+                signInCode = data.data?.code ?? null;
             }
             catch {
                 // graceful fallback — open browser without auto-login
@@ -45,8 +44,8 @@ export async function onScrapeComplete(result) {
             runId: String(result.runId),
             source: "local",
         });
-        if (authToken) {
-            params.set("token", authToken);
+        if (signInCode) {
+            params.set("signInCode", signInCode);
         }
         const url = `${clientUrl}/job-market?${params.toString()}`;
         const cmd = process.platform === "darwin"

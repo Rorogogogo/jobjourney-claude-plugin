@@ -95,4 +95,24 @@ export function registerDocumentTools(server) {
             return `Document renamed to "${args.name}" successfully.`;
         },
     });
+    server.addTool({
+        name: "set_default_cv",
+        description: "Set a CV as the user's default (primary) CV. get_application_context picks it unless another CV is named.",
+        parameters: z.object({
+            document_id: z.string().describe("The CV document ID to set as primary"),
+        }),
+        execute: async (args, context) => {
+            const auth = context.session;
+            const result = (await apiCall(`/api/v2/documents/${args.document_id}/primary`, {
+                method: "PUT",
+            }, auth));
+            if (result.errorCode) {
+                throw new Error(result.message || "Failed to set primary CV");
+            }
+            return JSON.stringify({
+                success: true,
+                documentName: result.data?.name || args.document_id,
+            });
+        },
+    });
 }
