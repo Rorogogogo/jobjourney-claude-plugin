@@ -1,6 +1,6 @@
 import { SessionAuth } from "./types.js";
 
-export const API_BASE_URL = process.env.JOBJOURNEY_API_URL || "http://localhost:5014";
+export const API_BASE_URL = process.env.JOBJOURNEY_API_URL || "http://localhost:5015";
 
 type AuthArg = SessionAuth | string | undefined;
 

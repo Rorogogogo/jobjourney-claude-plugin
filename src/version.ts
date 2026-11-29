@@ -16,4 +16,4 @@ function loadVersion(): string {
   }
 }
 
-export const PLUGIN_VERSION = "3.2.7";
+export const PLUGIN_VERSION = "4.0.0-0";

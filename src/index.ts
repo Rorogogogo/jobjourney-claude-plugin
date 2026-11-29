@@ -15,7 +15,7 @@ import { registerCvTools } from "./tools/cv.js";
 import { registerScrapingTools } from "./tools/scraping.js";
 import { registerAnalyticsTools } from "./tools/analytics.js";
 import { registerLocalScrapingTools } from "./tools/local-scraping.js";
-import { registerAutoApplyTools } from "./auto-apply/tools.js";
+import { registerApplicationTools } from "./tools/applications.js";
 import { SessionAuth } from "./types.js";
 import { PLUGIN_NAME, PLUGIN_VERSION } from "./version.js";
 import { API_BASE_URL } from "./api.js";
@@ -76,7 +76,7 @@ registerCvTools(server);
 registerScrapingTools(server);
 registerAnalyticsTools(server);
 registerLocalScrapingTools(server);
-registerAutoApplyTools(server);
+registerApplicationTools(server);
 
 if (transport === "httpStream") {
   const port = parseInt(process.env.PORT || "8080", 10);
