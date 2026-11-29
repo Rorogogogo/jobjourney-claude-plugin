@@ -33,12 +33,23 @@ export function registerJobTools(server) {
                 formData.append("RequiredSkills", args.required_skills);
             formData.append("Status", String(STATUS_MAP[args.status || "saved"] || JOB_STATUS.SAVED));
             formData.append("IsStarred", String(args.is_starred || false));
-            const result = await fetch(`${API_BASE_URL}/api/v2/jobs/manually-save`, {
+            // The v2 route is POST /api/v2/jobs; /api/v2/jobs/manually-save doesn't exist (405).
+            const result = await fetch(`${API_BASE_URL}/api/v2/jobs`, {
                 method: "POST",
                 headers: getAuthHeaders(auth),
                 body: formData,
             });
-            const data = await result.json();
+            const text = await result.text();
+            let data = {};
+            try {
+                data = text ? JSON.parse(text) : {};
+            }
+            catch {
+                // not JSON: reported below
+            }
+            if (!result.ok && !data.message) {
+                return `Failed to save job: API error ${result.status}${text ? `: ${text.slice(0, 200)}` : ""}`;
+            }
             return data.isSuccess !== false
                 ? `Job saved successfully!\n\nTitle: ${args.title}\nCompany: ${args.company}\nStatus: ${args.status || "saved"}${data.data?.id ? `\nID: ${data.data.id}` : ""}`
                 : `Failed to save job: ${data.message || "Unknown error"}`;
