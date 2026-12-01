@@ -50,3 +50,9 @@ jobs:
       # Two Rust sessions share one desktop service.
       - name: Desktop service end to end
         run: node parity/desktop-e2e.mjs target/release/jobjourney-mcp ../dist/agent/index.js
+
+  # Every platform the package ships, so a cross-compile problem shows up before a release.
+  native:
+    uses: ./.github/workflows/native.yml
+    with:
+      version: 0.0.0-ci
