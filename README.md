@@ -40,6 +40,20 @@ If you want product screenshots or GIFs later, this is the right place to add th
 
 ## 📦 Installation
 
+### Recommended: the native server (less memory)
+
+Add JobJourney to your host as below (Option A or B), then switch it to the native binary:
+
+```bash
+npx -y jobjourney-claude-plugin@latest install
+```
+
+Each session then runs one small native process (about 10 MB) instead of npx plus Node (about
+100 MB), and one shared background service handles discovery, schedules and logins. `install`
+updates the JobJourney entries it finds in Claude Code, Claude Desktop, Cursor and Codex and keeps
+your API key. `install --dry-run` shows the changes; `install --revert` goes back to npx. Details:
+[docs/rust-mcp.md](docs/rust-mcp.md).
+
 ### Option A: Claude Code
 
 ```bash

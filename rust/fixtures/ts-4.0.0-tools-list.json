@@ -1,0 +1,1858 @@
+{
+  "initialize": {
+    "protocolVersion": "2025-06-18",
+    "capabilities": {
+      "tools": {},
+      "logging": {},
+      "completions": {}
+    },
+    "serverInfo": {
+      "name": "jobjourney-claude-plugin",
+      "version": "4.0.0-0"
+    }
+  },
+  "tools": [
+    {
+      "description": "Save a new job application to track. Use this when the user wants to save or add a job they're interested in or have applied to.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "description": "Job title (e.g., 'Software Engineer')"
+          },
+          "company": {
+            "type": "string",
+            "description": "Company name"
+          },
+          "location": {
+            "description": "Job location",
+            "type": "string"
+          },
+          "job_url": {
+            "description": "URL to the job posting",
+            "type": "string"
+          },
+          "description": {
+            "description": "Job description",
+            "type": "string"
+          },
+          "required_skills": {
+            "description": "Required skills",
+            "type": "string"
+          },
+          "status": {
+            "description": "Current application status (default: saved)",
+            "type": "string",
+            "enum": [
+              "saved",
+              "applied",
+              "initial_interview",
+              "final_interview",
+              "offered",
+              "rejected"
+            ]
+          },
+          "is_starred": {
+            "description": "Mark as important/starred (default: false)",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "title",
+          "company"
+        ],
+        "additionalProperties": false
+      },
+      "name": "save_job"
+    },
+    {
+      "description": "Get the user's saved jobs with their current status. Use this to check job application status, list all jobs, or find specific jobs.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "search": {
+            "description": "Search by job title or company name",
+            "type": "string"
+          },
+          "status": {
+            "description": "Filter by status",
+            "type": "string",
+            "enum": [
+              "saved",
+              "applied",
+              "initial_interview",
+              "final_interview",
+              "offered",
+              "rejected",
+              "expired"
+            ]
+          },
+          "starred_only": {
+            "description": "Only show starred jobs",
+            "type": "boolean"
+          },
+          "limit": {
+            "description": "Maximum number of jobs to return (default: 10)",
+            "type": "number"
+          }
+        },
+        "additionalProperties": false
+      },
+      "name": "get_jobs"
+    },
+    {
+      "description": "Get full details of a specific job by ID, including description, skills, notes, and evaluation data.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "job_id": {
+            "type": "string",
+            "description": "The job ID to get details for"
+          }
+        },
+        "required": [
+          "job_id"
+        ],
+        "additionalProperties": false
+      },
+      "name": "get_job_details"
+    },
+    {
+      "description": "Update the status of a job application. Use this when the user's application progresses (got an interview, received offer, was rejected, etc.)",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "job_id": {
+            "type": "string",
+            "description": "The job ID to update"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "saved",
+              "applied",
+              "initial_interview",
+              "final_interview",
+              "offered",
+              "rejected",
+              "expired"
+            ],
+            "description": "New status for the job"
+          }
+        },
+        "required": [
+          "job_id",
+          "status"
+        ],
+        "additionalProperties": false
+      },
+      "name": "update_job_status"
+    },
+    {
+      "description": "Delete a saved job. Use this when the user wants to remove a job from their list.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "job_id": {
+            "type": "string",
+            "description": "The job ID to delete"
+          }
+        },
+        "required": [
+          "job_id"
+        ],
+        "additionalProperties": false
+      },
+      "name": "delete_job"
+    },
+    {
+      "description": "Star or unstar a job to mark it as important.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "job_id": {
+            "type": "string",
+            "description": "The job ID to star/unstar"
+          },
+          "is_starred": {
+            "type": "boolean",
+            "description": "true to star, false to unstar"
+          }
+        },
+        "required": [
+          "job_id",
+          "is_starred"
+        ],
+        "additionalProperties": false
+      },
+      "name": "star_job"
+    },
+    {
+      "description": "Add a note to a job application. Use this when the user wants to record information about a job (e.g., interviewer name, follow-up date, salary info).",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "job_id": {
+            "type": "string",
+            "description": "The job ID to add a note to"
+          },
+          "content": {
+            "type": "string",
+            "description": "The note content"
+          }
+        },
+        "required": [
+          "job_id",
+          "content"
+        ],
+        "additionalProperties": false
+      },
+      "name": "add_job_note"
+    },
+    {
+      "description": "Update an existing note on a job application.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "job_id": {
+            "type": "string",
+            "description": "The job ID the note belongs to"
+          },
+          "note_id": {
+            "type": "string",
+            "description": "The note ID to update"
+          },
+          "content": {
+            "type": "string",
+            "description": "The updated note content"
+          }
+        },
+        "required": [
+          "job_id",
+          "note_id",
+          "content"
+        ],
+        "additionalProperties": false
+      },
+      "name": "update_job_note"
+    },
+    {
+      "description": "Delete a note from a job application.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "job_id": {
+            "type": "string",
+            "description": "The job ID the note belongs to"
+          },
+          "note_id": {
+            "type": "string",
+            "description": "The note ID to delete"
+          }
+        },
+        "required": [
+          "job_id",
+          "note_id"
+        ],
+        "additionalProperties": false
+      },
+      "name": "delete_job_note"
+    },
+    {
+      "description": "Get the saved CV/resume evaluation for a specific job.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "job_id": {
+            "type": "string",
+            "description": "The job ID to get evaluation for"
+          }
+        },
+        "required": [
+          "job_id"
+        ],
+        "additionalProperties": false
+      },
+      "name": "get_job_evaluation"
+    },
+    {
+      "description": "Get the saved cover letter for a specific job.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "job_id": {
+            "type": "string",
+            "description": "The job ID to get cover letter for"
+          }
+        },
+        "required": [
+          "job_id"
+        ],
+        "additionalProperties": false
+      },
+      "name": "get_job_cover_letter"
+    },
+    {
+      "description": "Perform bulk operations on multiple jobs at once: delete, reject, or advance to next stage.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "job_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Array of job IDs to update"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "delete",
+              "reject",
+              "proceed"
+            ],
+            "description": "Action to perform: delete (remove), reject (mark as not a fit), proceed (advance to next stage)"
+          }
+        },
+        "required": [
+          "job_ids",
+          "action"
+        ],
+        "additionalProperties": false
+      },
+      "name": "bulk_update_jobs"
+    },
+    {
+      "description": "Get an overview of the user's job search progress including job counts by status, scraping metrics, document counts, and feature usage. Great for answering 'how is my job search going?'",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "name": "get_dashboard_stats"
+    },
+    {
+      "description": "Use AI to evaluate how well the user's profile/resume matches a specific job. Returns a fit score and detailed analysis.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "job_title": {
+            "type": "string",
+            "description": "Job title"
+          },
+          "company": {
+            "description": "Company name",
+            "type": "string"
+          },
+          "description": {
+            "type": "string",
+            "description": "Job description"
+          },
+          "required_skills": {
+            "description": "Required skills for the job",
+            "type": "string"
+          },
+          "job_id": {
+            "description": "Existing job ID to evaluate against (if job is already saved)",
+            "type": "string"
+          }
+        },
+        "required": [
+          "job_title",
+          "description"
+        ],
+        "additionalProperties": false
+      },
+      "name": "evaluate_job_fit"
+    },
+    {
+      "description": "Use AI to generate a tailored cover letter for a specific job based on the user's profile/resume.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "job_title": {
+            "type": "string",
+            "description": "Job title"
+          },
+          "company": {
+            "description": "Company name",
+            "type": "string"
+          },
+          "description": {
+            "type": "string",
+            "description": "Job description"
+          },
+          "required_skills": {
+            "description": "Required skills",
+            "type": "string"
+          },
+          "job_id": {
+            "description": "Existing job ID (to save the cover letter to the job)",
+            "type": "string"
+          }
+        },
+        "required": [
+          "job_title",
+          "description"
+        ],
+        "additionalProperties": false
+      },
+      "name": "generate_cover_letter"
+    },
+    {
+      "description": "Use AI to generate personalized coffee chat introduction messages based on a person's profile.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "receiver_id": {
+            "type": "string",
+            "description": "The user ID of the person you want to chat with"
+          }
+        },
+        "required": [
+          "receiver_id"
+        ],
+        "additionalProperties": false
+      },
+      "name": "generate_coffee_chat_suggestions"
+    },
+    {
+      "description": "Find people available for coffee chats / networking. Use this when the user wants to connect with professionals, find mentors, or network in a specific industry.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "search": {
+            "description": "Search by name, title, or bio",
+            "type": "string"
+          },
+          "industry": {
+            "description": "Filter by industry (e.g., 'Technology', 'Finance')",
+            "type": "string"
+          },
+          "help_topics": {
+            "description": "Topics they can help with (e.g., ['resume review', 'interview prep'])",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "limit": {
+            "description": "Maximum number of contacts to return (default: 10)",
+            "type": "number"
+          }
+        },
+        "additionalProperties": false
+      },
+      "name": "find_coffee_contacts"
+    },
+    {
+      "description": "Send a coffee chat request to a user. Use this after finding contacts with find_coffee_contacts.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "receiver_id": {
+            "type": "string",
+            "description": "The user ID of the person to send the request to"
+          },
+          "message": {
+            "type": "string",
+            "description": "A personalized message (20-500 characters) explaining why you'd like to chat"
+          }
+        },
+        "required": [
+          "receiver_id",
+          "message"
+        ],
+        "additionalProperties": false
+      },
+      "name": "send_coffee_chat_request"
+    },
+    {
+      "description": "Get the user's coffee chat requests - either sent or received.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "direction": {
+            "description": "Whether to get sent or received requests (default: sent)",
+            "type": "string",
+            "enum": [
+              "sent",
+              "received"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "name": "get_coffee_chat_requests"
+    },
+    {
+      "description": "Get the user's own coffee chat profile.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "name": "get_my_coffee_profile"
+    },
+    {
+      "description": "Create or update the user's coffee chat profile to make themselves available for networking.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "headline": {
+            "description": "Professional headline",
+            "type": "string"
+          },
+          "bio": {
+            "description": "Short bio about yourself",
+            "type": "string"
+          },
+          "industry": {
+            "description": "Your industry (e.g., 'Technology', 'Finance')",
+            "type": "string"
+          },
+          "help_topics": {
+            "description": "Topics you can help with (e.g., ['resume review', 'career advice'])",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "years_experience": {
+            "description": "Years of professional experience",
+            "type": "number"
+          },
+          "is_available": {
+            "description": "Whether you're available for coffee chats (default: true)",
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "name": "update_coffee_profile"
+    },
+    {
+      "description": "Delete the user's coffee chat profile, removing them from the networking pool.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "name": "delete_coffee_profile"
+    },
+    {
+      "description": "Accept or decline a received coffee chat request.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "request_id": {
+            "type": "string",
+            "description": "The coffee chat request ID"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "accept",
+              "decline"
+            ],
+            "description": "Whether to accept or decline the request"
+          }
+        },
+        "required": [
+          "request_id",
+          "action"
+        ],
+        "additionalProperties": false
+      },
+      "name": "respond_coffee_chat"
+    },
+    {
+      "description": "Get messages in a coffee chat conversation.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "request_id": {
+            "type": "string",
+            "description": "The coffee chat request ID"
+          }
+        },
+        "required": [
+          "request_id"
+        ],
+        "additionalProperties": false
+      },
+      "name": "get_coffee_chat_messages"
+    },
+    {
+      "description": "Send a message in a coffee chat conversation.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "request_id": {
+            "type": "string",
+            "description": "The coffee chat request ID"
+          },
+          "content": {
+            "type": "string",
+            "description": "The message content"
+          }
+        },
+        "required": [
+          "request_id",
+          "content"
+        ],
+        "additionalProperties": false
+      },
+      "name": "send_coffee_chat_message"
+    },
+    {
+      "description": "Get coffee chat statistics (requests sent, received, accepted, etc.).",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "name": "get_coffee_chat_stats"
+    },
+    {
+      "description": "Get the user's notifications. Use this when the user asks about updates, alerts, or what's new.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "limit": {
+            "description": "Maximum number of notifications to return (default: 10)",
+            "type": "number"
+          }
+        },
+        "additionalProperties": false
+      },
+      "name": "get_notifications"
+    },
+    {
+      "description": "Mark all notifications as read.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "name": "mark_notifications_read"
+    },
+    {
+      "description": "Get the count of unread notifications.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "name": "get_unread_notification_count"
+    },
+    {
+      "description": "Mark a single notification as read.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "notification_id": {
+            "type": "string",
+            "description": "The notification ID to mark as read"
+          }
+        },
+        "required": [
+          "notification_id"
+        ],
+        "additionalProperties": false
+      },
+      "name": "mark_notification_read"
+    },
+    {
+      "description": "Delete a notification.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "notification_id": {
+            "type": "string",
+            "description": "The notification ID to delete"
+          }
+        },
+        "required": [
+          "notification_id"
+        ],
+        "additionalProperties": false
+      },
+      "name": "delete_notification"
+    },
+    {
+      "description": "Get the user's profile information including skills, experience, education, and projects.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "name": "get_profile"
+    },
+    {
+      "description": "Update basic profile information (name, headline, bio, location).",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "first_name": {
+            "description": "First name",
+            "type": "string"
+          },
+          "last_name": {
+            "description": "Last name",
+            "type": "string"
+          },
+          "headline": {
+            "description": "Professional headline",
+            "type": "string"
+          },
+          "bio": {
+            "description": "Bio/about section",
+            "type": "string"
+          },
+          "location": {
+            "description": "Location",
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "name": "update_profile_basic"
+    },
+    {
+      "description": "Update the user's skills list.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "skills": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "description": "Skill name"
+                }
+              },
+              "required": [
+                "name"
+              ],
+              "additionalProperties": false
+            },
+            "description": "List of skills"
+          }
+        },
+        "required": [
+          "skills"
+        ],
+        "additionalProperties": false
+      },
+      "name": "update_profile_skills"
+    },
+    {
+      "description": "Update the user's employment history.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "employments": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "companyName": {
+                  "type": "string",
+                  "description": "Company name"
+                },
+                "title": {
+                  "type": "string",
+                  "description": "Job title"
+                },
+                "startDate": {
+                  "description": "Start date (YYYY-MM-DD)",
+                  "type": "string"
+                },
+                "endDate": {
+                  "description": "End date (YYYY-MM-DD), omit if current",
+                  "type": "string"
+                },
+                "description": {
+                  "description": "Role description",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "companyName",
+                "title"
+              ],
+              "additionalProperties": false
+            },
+            "description": "List of employment entries"
+          }
+        },
+        "required": [
+          "employments"
+        ],
+        "additionalProperties": false
+      },
+      "name": "update_profile_employment"
+    },
+    {
+      "description": "Update the user's education history.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "educations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "institution": {
+                  "type": "string",
+                  "description": "Institution name"
+                },
+                "degree": {
+                  "type": "string",
+                  "description": "Degree (e.g., Bachelor's, Master's)"
+                },
+                "fieldOfStudy": {
+                  "description": "Field of study",
+                  "type": "string"
+                },
+                "startDate": {
+                  "description": "Start date (YYYY-MM-DD)",
+                  "type": "string"
+                },
+                "endDate": {
+                  "description": "End date (YYYY-MM-DD)",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "institution",
+                "degree"
+              ],
+              "additionalProperties": false
+            },
+            "description": "List of education entries"
+          }
+        },
+        "required": [
+          "educations"
+        ],
+        "additionalProperties": false
+      },
+      "name": "update_profile_education"
+    },
+    {
+      "description": "Update the user's projects.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "projects": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "description": "Project name"
+                },
+                "description": {
+                  "description": "Project description",
+                  "type": "string"
+                },
+                "url": {
+                  "description": "Project URL",
+                  "type": "string"
+                },
+                "technologies": {
+                  "description": "Technologies used",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name"
+              ],
+              "additionalProperties": false
+            },
+            "description": "List of projects"
+          }
+        },
+        "required": [
+          "projects"
+        ],
+        "additionalProperties": false
+      },
+      "name": "update_profile_projects"
+    },
+    {
+      "description": "Update the user's references.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "references": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "description": "Reference name"
+                },
+                "relationship": {
+                  "description": "Relationship (e.g., 'Former Manager')",
+                  "type": "string"
+                },
+                "company": {
+                  "description": "Company name",
+                  "type": "string"
+                },
+                "email": {
+                  "description": "Contact email",
+                  "type": "string"
+                },
+                "phone": {
+                  "description": "Contact phone",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name"
+              ],
+              "additionalProperties": false
+            },
+            "description": "List of references"
+          }
+        },
+        "required": [
+          "references"
+        ],
+        "additionalProperties": false
+      },
+      "name": "update_profile_references"
+    },
+    {
+      "description": "Update the entire user profile at once (all sections).",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "first_name": {
+            "description": "First name",
+            "type": "string"
+          },
+          "last_name": {
+            "description": "Last name",
+            "type": "string"
+          },
+          "headline": {
+            "description": "Professional headline",
+            "type": "string"
+          },
+          "bio": {
+            "description": "Bio/about section",
+            "type": "string"
+          },
+          "location": {
+            "description": "Location",
+            "type": "string"
+          },
+          "skills": {
+            "description": "Skills list",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "employments": {
+            "description": "Employment history",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "companyName": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "startDate": {
+                  "type": "string"
+                },
+                "endDate": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "companyName",
+                "title"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "educations": {
+            "description": "Education history",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "institution": {
+                  "type": "string"
+                },
+                "degree": {
+                  "type": "string"
+                },
+                "fieldOfStudy": {
+                  "type": "string"
+                },
+                "startDate": {
+                  "type": "string"
+                },
+                "endDate": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "institution",
+                "degree"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "projects": {
+            "description": "Projects list",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": "string"
+                },
+                "technologies": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "references": {
+            "description": "References list",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "relationship": {
+                  "type": "string"
+                },
+                "company": {
+                  "type": "string"
+                },
+                "email": {
+                  "type": "string"
+                },
+                "phone": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "name": "update_full_profile"
+    },
+    {
+      "description": "View someone's public portfolio by their identifier (username or slug).",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "identifier": {
+            "type": "string",
+            "description": "Portfolio identifier (username or slug)"
+          }
+        },
+        "required": [
+          "identifier"
+        ],
+        "additionalProperties": false
+      },
+      "name": "get_public_portfolio"
+    },
+    {
+      "description": "List all user documents (CVs and cover letters).",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "type": {
+            "description": "Type of documents to list (default: all)",
+            "type": "string",
+            "enum": [
+              "cvs",
+              "cover-letters",
+              "all"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "name": "get_documents"
+    },
+    {
+      "description": "Get details of a specific document by ID.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "document_id": {
+            "type": "string",
+            "description": "The document ID"
+          }
+        },
+        "required": [
+          "document_id"
+        ],
+        "additionalProperties": false
+      },
+      "name": "get_document"
+    },
+    {
+      "description": "Delete a document (CV or cover letter).",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "document_id": {
+            "type": "string",
+            "description": "The document ID to delete"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "cv",
+              "cover-letter"
+            ],
+            "description": "Type of document to delete"
+          }
+        },
+        "required": [
+          "document_id",
+          "type"
+        ],
+        "additionalProperties": false
+      },
+      "name": "delete_document"
+    },
+    {
+      "description": "Rename a document.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "document_id": {
+            "type": "string",
+            "description": "The document ID to rename"
+          },
+          "name": {
+            "type": "string",
+            "description": "The new name for the document"
+          }
+        },
+        "required": [
+          "document_id",
+          "name"
+        ],
+        "additionalProperties": false
+      },
+      "name": "rename_document"
+    },
+    {
+      "description": "Set a CV as the user's default (primary) CV. get_application_context picks it unless another CV is named.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "document_id": {
+            "type": "string",
+            "description": "The CV document ID to set as primary"
+          }
+        },
+        "required": [
+          "document_id"
+        ],
+        "additionalProperties": false
+      },
+      "name": "set_default_cv"
+    },
+    {
+      "description": "Check the user's current subscription status and plan details.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "name": "get_subscription_status"
+    },
+    {
+      "description": "View available subscription plans and pricing.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "name": "get_subscription_plans"
+    },
+    {
+      "description": "Check if the user has access to a specific AI feature based on their subscription.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "feature_name": {
+            "type": "string",
+            "enum": [
+              "CvEvaluation",
+              "CoverLetterGeneration",
+              "JobsAnalysis",
+              "ResumeGeneration"
+            ],
+            "description": "The AI feature to check access for"
+          }
+        },
+        "required": [
+          "feature_name"
+        ],
+        "additionalProperties": false
+      },
+      "name": "check_feature_access"
+    },
+    {
+      "description": "View the user's payment history.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "name": "get_payment_history"
+    },
+    {
+      "description": "Browse community posts and comments.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "page": {
+            "description": "Page number (default: 1)",
+            "type": "number"
+          },
+          "limit": {
+            "description": "Number of comments per page (default: 10)",
+            "type": "number"
+          }
+        },
+        "additionalProperties": false
+      },
+      "name": "get_community_comments"
+    },
+    {
+      "description": "View a comment and its replies.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "comment_id": {
+            "type": "string",
+            "description": "The comment ID to view the thread for"
+          }
+        },
+        "required": [
+          "comment_id"
+        ],
+        "additionalProperties": false
+      },
+      "name": "get_comment_thread"
+    },
+    {
+      "description": "Post a new comment in the community.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "content": {
+            "type": "string",
+            "description": "The comment content"
+          },
+          "parent_id": {
+            "description": "Parent comment ID if replying to a comment",
+            "type": "string"
+          }
+        },
+        "required": [
+          "content"
+        ],
+        "additionalProperties": false
+      },
+      "name": "create_comment"
+    },
+    {
+      "description": "Edit an existing comment.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "comment_id": {
+            "type": "string",
+            "description": "The comment ID to edit"
+          },
+          "content": {
+            "type": "string",
+            "description": "The updated comment content"
+          }
+        },
+        "required": [
+          "comment_id",
+          "content"
+        ],
+        "additionalProperties": false
+      },
+      "name": "update_comment"
+    },
+    {
+      "description": "Delete a comment.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "comment_id": {
+            "type": "string",
+            "description": "The comment ID to delete"
+          }
+        },
+        "required": [
+          "comment_id"
+        ],
+        "additionalProperties": false
+      },
+      "name": "delete_comment"
+    },
+    {
+      "description": "Generate a CV/resume as PDF using AI based on the user's profile.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "template": {
+            "description": "CV template to use",
+            "type": "string"
+          },
+          "job_title": {
+            "description": "Target job title to tailor the CV for",
+            "type": "string"
+          },
+          "job_description": {
+            "description": "Job description to tailor the CV for",
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "name": "generate_cv"
+    },
+    {
+      "description": "Generate a CV and save it to the user's documents.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "template": {
+            "description": "CV template to use",
+            "type": "string"
+          },
+          "job_title": {
+            "description": "Target job title to tailor the CV for",
+            "type": "string"
+          },
+          "job_description": {
+            "description": "Job description to tailor the CV for",
+            "type": "string"
+          },
+          "name": {
+            "description": "Name for the saved document",
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "name": "generate_and_store_cv"
+    },
+    {
+      "description": "View job scraping statistics from the browser extension.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "name": "get_scraping_stats"
+    },
+    {
+      "description": "View aggregated scraping statistics with breakdowns by website and time period.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "name": "get_scraping_stats_aggregated"
+    },
+    {
+      "description": "Get the user's portfolio visit count.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "name": "get_portfolio_visits"
+    },
+    {
+      "description": "Get detailed analytics for a portfolio page.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "report_slug": {
+            "type": "string",
+            "description": "The portfolio slug to get analytics for"
+          }
+        },
+        "required": [
+          "report_slug"
+        ],
+        "additionalProperties": false
+      },
+      "name": "get_portfolio_analytics"
+    },
+    {
+      "description": "Check whether a newer published version of the local JobJourney plugin is available and show the update command.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "name": "check_for_updates"
+    },
+    {
+      "description": "Prepare the local scraping environment. Initializes local SQLite, checks Playwright/browser readiness, starts the background agent if needed, reports login status for supported sites, and returns the next recommended commands.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "name": "setup_local_scraping"
+    },
+    {
+      "annotations": {
+        "streamingHint": true
+      },
+      "description": "Find jobs for the user by scraping live listings from job sites (LinkedIn, SEEK, Jora, etc.). This is the primary tool for job searching — always use this when the user wants to find, search, or look for jobs. Enriches results with ATS detection, expands career pages, stores results locally, then opens the web app for visualization.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "keyword": {
+            "type": "string",
+            "description": "Job search keyword, e.g. 'full stack'"
+          },
+          "location": {
+            "type": "string",
+            "description": "Job location, e.g. 'Sydney'"
+          },
+          "sources": {
+            "description": "Discovery sources to run. Defaults to active sources: linkedin, seek, jora",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "pages": {
+            "type": "number",
+            "description": "Number of pages to fetch per source (max 30). IMPORTANT: Always ask the user how many pages they want to scrape before calling this tool."
+          },
+          "career_discovery": {
+            "default": false,
+            "description": "When LinkedIn hides external apply URLs, probe company career pages to find ATS links (Greenhouse, Lever, etc.). Disabled by default because it probes many URLs and can cause timeouts in MCP clients.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "keyword",
+          "location",
+          "pages"
+        ],
+        "additionalProperties": false
+      },
+      "name": "discover_jobs"
+    },
+    {
+      "description": "Schedule recurring job discovery. The jobjourney-agent will run the discovery engine daily at the requested time across all specified sources and store results locally.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "keyword": {
+            "type": "string",
+            "description": "Job search keyword, e.g. 'full stack'"
+          },
+          "location": {
+            "type": "string",
+            "description": "Job location, e.g. 'Sydney'"
+          },
+          "time": {
+            "type": "string",
+            "description": "Daily time to run in HH:mm format, e.g. '09:00'"
+          },
+          "pages": {
+            "description": "Number of pages to fetch per source (max 30, default 30). IMPORTANT: Always ask the user how many pages they want to scrape before calling this tool.",
+            "type": "number"
+          },
+          "sources": {
+            "description": "Sources to discover from. Defaults to active sources: linkedin, seek, jora",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "keyword",
+          "location",
+          "time"
+        ],
+        "additionalProperties": false
+      },
+      "name": "schedule_jobs"
+    },
+    {
+      "description": "List all scheduled job discovery cron jobs, including disabled ones. Shows schedule ID, keyword, location, sources, cron expression, enabled status, and last run time.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "name": "list_schedules"
+    },
+    {
+      "description": "Enable or disable a scheduled job discovery cron job by its ID. The agent will pick up changes on its next reconcile cycle (within 60 seconds).",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "number",
+            "description": "Schedule ID to toggle"
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "true to enable, false to disable"
+          }
+        },
+        "required": [
+          "id",
+          "enabled"
+        ],
+        "additionalProperties": false
+      },
+      "name": "toggle_schedule"
+    },
+    {
+      "description": "Permanently delete a scheduled job discovery cron job by its ID. Use list_schedules to see available IDs.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "number",
+            "description": "Schedule ID to delete"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "name": "delete_schedule"
+    },
+    {
+      "description": "Permanently delete ALL scheduled job discovery cron jobs. Use with caution.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "name": "delete_all_schedules"
+    },
+    {
+      "description": "Show a summary of the most recent discovery run, including sources, job count, and the top stored jobs for that run.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "name": "get_latest_discovery_report"
+    },
+    {
+      "description": "Open a browser window for the user to log in to a job site (SEEK or LinkedIn). Saves cookies so future scrapes can access full job details including descriptions, salary, and applied status. Run this once per site before scraping.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "site": {
+            "type": "string",
+            "description": "Job site to log in to: 'seek' or 'linkedin'"
+          }
+        },
+        "required": [
+          "site"
+        ],
+        "additionalProperties": false
+      },
+      "name": "login_jobsite"
+    },
+    {
+      "description": "Check if cookies exist for job sites. Shows which sites have saved login sessions.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "name": "check_login_status"
+    },
+    {
+      "description": "List saved jobs the user could apply to, with fit score, apply URL, whether they already applied, and what is still missing (CV, cover letter, evaluation). Use this to pick jobs before an application. Choosing a job here does not authorize submitting anything: confirm with the user first.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "status": {
+            "description": "Only jobs with this status (default: saved). Ignored when job_ids is given.",
+            "type": "string",
+            "enum": [
+              "saved",
+              "applied",
+              "initial_interview",
+              "final_interview",
+              "offered",
+              "rejected",
+              "expired"
+            ]
+          },
+          "job_ids": {
+            "description": "Specific saved job IDs to check instead of a list",
+            "maxItems": 25,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "search": {
+            "description": "Search by job title or company name",
+            "type": "string"
+          },
+          "min_match_score": {
+            "description": "Only jobs with at least this fit score",
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "limit": {
+            "description": "Maximum number of jobs (default: 10)",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50
+          }
+        },
+        "additionalProperties": false
+      },
+      "name": "list_application_candidates"
+    },
+    {
+      "description": "Everything needed to apply to one saved job: the job, the apply URL, profile facts, the CV to upload (with a download URL) and the saved cover letter. Lists the facts the profile does not have; ask the user for those, never guess work rights, sponsorship, salary, qualifications or history. Apply with your own browser tools, then call record_application_outcome. For a job that is not saved yet, call save_job first.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "job_id": {
+            "type": "string",
+            "description": "The saved job ID"
+          },
+          "cv_id": {
+            "description": "CV document ID to use (default: the primary CV)",
+            "type": "string"
+          },
+          "include_voluntary_disclosures": {
+            "description": "Include saved answers to voluntary equal-opportunity questions (gender, ethnicity, disability, veteran status). Default false. Ask the user before using them on a form.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "job_id"
+        ],
+        "additionalProperties": false
+      },
+      "name": "get_application_context"
+    },
+    {
+      "description": "Record what happened when you (the host agent) or the user tried to apply to a saved job. 'submitted' marks the job Applied, and needs confirmation: you saw the portal's success message, or the user confirmed. 'prepared', 'failed', 'blocked' and 'outcome_unknown' add a note and keep the status. A later stage (interview, offer) is never moved back. Reuse the same idempotency_key when retrying the same report. If you are not sure the form was submitted, report outcome_unknown rather than submitting again.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "job_id": {
+            "type": "string",
+            "description": "The saved job ID"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "prepared",
+              "submitted",
+              "failed",
+              "blocked",
+              "outcome_unknown"
+            ],
+            "description": "What happened"
+          },
+          "idempotency_key": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9._:-]{1,100}$",
+            "description": "A unique ID for this attempt (letters, digits, . _ : -); the same key on retry records it once"
+          },
+          "confirmation": {
+            "description": "Required for 'submitted': how the submission is known",
+            "type": "string",
+            "enum": [
+              "observed_confirmation",
+              "user_confirmed"
+            ]
+          },
+          "observed_at": {
+            "description": "When it was observed (ISO 8601; default now)",
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+          },
+          "confirmation_reference": {
+            "description": "Application or reference number shown by the portal",
+            "type": "string",
+            "maxLength": 500
+          },
+          "evidence": {
+            "description": "What you observed, e.g. the success message text. Leave empty if none.",
+            "type": "string",
+            "maxLength": 1000
+          },
+          "details": {
+            "description": "Why it failed or was blocked, or the questions still open",
+            "type": "string",
+            "maxLength": 2000
+          },
+          "host": {
+            "description": "Who is reporting, e.g. 'Claude Code' or 'Codex'",
+            "type": "string",
+            "maxLength": 100
+          },
+          "context_revision": {
+            "description": "contextRevision from get_application_context",
+            "type": "string",
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "job_id",
+          "outcome",
+          "idempotency_key"
+        ],
+        "additionalProperties": false
+      },
+      "name": "record_application_outcome"
+    }
+  ]
+}

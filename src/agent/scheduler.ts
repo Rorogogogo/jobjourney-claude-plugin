@@ -1,13 +1,20 @@
 import cron from "node-cron";
 import { openDatabase } from "../storage/sqlite/db.js";
 import { SchedulesRepo } from "../storage/sqlite/schedules-repo.js";
-import { runDiscovery } from "../discovery/core/run-discovery.js";
+import type { runDiscovery as RunDiscovery } from "../discovery/core/run-discovery.js";
 import { DiscoveryJobsRepo } from "../discovery/storage/discovery-jobs-repo.js";
 import { ScrapeRunsRepo } from "../storage/sqlite/scrape-runs-repo.js";
 import { onScrapeComplete } from "../tools/post-scrape.js";
+import { runInHelper } from "./helper-process.js";
+
+// Loaded when a schedule fires, not while the agent waits.
+const runDiscovery: typeof RunDiscovery = async (...args) =>
+  (await import("../discovery/core/run-discovery.js")).runDiscovery(...args);
 
 interface AgentSchedulerDeps {
   runDiscovery?: typeof runDiscovery;
+  /** Run scheduled discovery in this process instead of a helper (tests). */
+  inProcess?: boolean;
 }
 
 interface ScheduledTask {
@@ -19,10 +26,12 @@ export class AgentScheduler {
   private tasks: Map<number, ScheduledTask> = new Map();
   private dbPath?: string;
   private readonly runDiscoveryImpl: typeof runDiscovery;
+  private readonly inProcess: boolean;
 
   constructor(dbPath?: string, deps: AgentSchedulerDeps = {}) {
     this.dbPath = dbPath;
     this.runDiscoveryImpl = deps.runDiscovery ?? runDiscovery;
+    this.inProcess = deps.inProcess ?? Boolean(deps.runDiscovery);
   }
 
   private readonly discoveryLogger = (payload: Record<string, unknown>) => {
@@ -59,7 +68,27 @@ export class AgentScheduler {
     }
   }
 
+  /** A scheduled run, in a helper process so the agent never loads the browser. */
   private async runScheduledJob(
+    id: number,
+    keyword: string,
+    location: string,
+    source: string,
+    runMode: string,
+    sources: string | null,
+    pages?: number | null,
+  ): Promise<void> {
+    if (this.inProcess || this.dbPath) {
+      return this.runScheduledJobInProcess(id, keyword, location, source, runMode, sources, pages);
+    }
+    try {
+      await runInHelper({ op: "schedule", id, keyword, location, source, runMode, sources, pages }).result;
+    } catch (error) {
+      console.error(`[agent] scheduled discovery ${id} failed:`, error);
+    }
+  }
+
+  async runScheduledJobInProcess(
     id: number,
     keyword: string,
     location: string,

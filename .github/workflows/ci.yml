@@ -1,0 +1,58 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches-ignore: [master]
+
+jobs:
+  node:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: npm run build
+      - run: npm test
+      - name: dist is up to date
+        run: git diff --exit-code -- dist || { echo "Run npm run build and commit dist/"; exit 1; }
+
+  rust:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: rust
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust toolchain
+        run: rustup toolchain install stable --profile minimal --component rustfmt,clippy
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            rust/target
+          key: rust-${{ hashFiles('rust/Cargo.lock') }}
+      - run: cargo fmt --check
+      - run: cargo clippy --all-targets --locked -- -D warnings
+      - run: cargo test --locked
+      - run: cargo build --release --locked
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Node server for comparison
+        working-directory: .
+        run: npm ci && npm run build
+      # Every API tool on the Node and Rust servers against one mock API.
+      - name: Parity with the Node server
+        run: node parity/run.mjs ../dist/index.js target/release/jobjourney-mcp
+      # Two Rust sessions share one desktop service.
+      - name: Desktop service end to end
+        run: node parity/desktop-e2e.mjs target/release/jobjourney-mcp ../dist/agent/index.js
+
+  # Every platform the package ships, so a cross-compile problem shows up before a release.
+  native:
+    uses: ./.github/workflows/native.yml
+    with:
+      version: 0.0.0-ci

@@ -1,17 +1,25 @@
 import { FastMCP } from "fastmcp";
-import { chromium } from "playwright";
 import { z } from "zod";
 import { openDatabase } from "../storage/sqlite/db.js";
 import { SchedulesRepo } from "../storage/sqlite/schedules-repo.js";
 import { ScrapeRunsRepo } from "../storage/sqlite/scrape-runs-repo.js";
 import { ensureAgentRunning } from "../agent/process.js";
-import { loginToSite, hasCookies } from "../scraper/core/browser.js";
+import { hasCookies } from "../scraper/core/cookies.js";
 import type { SessionAuth } from "../types.js";
-import { runDiscovery } from "../discovery/core/run-discovery.js";
+import type { runDiscovery as RunDiscovery } from "../discovery/core/run-discovery.js";
 import { getActiveDiscoverySourceNames } from "../discovery/sources/registry.js";
 import { DiscoveryJobsRepo } from "../discovery/storage/discovery-jobs-repo.js";
 import { PLUGIN_NAME, PLUGIN_VERSION } from "../version.js";
 import { onScrapeComplete } from "./post-scrape.js";
+
+// Playwright, the browser helpers and the discovery engine load on first use: the desktop
+// service registers these tools at start-up and would otherwise hold them in memory while idle.
+const runDiscovery: typeof RunDiscovery = async (...args) =>
+  (await import("../discovery/core/run-discovery.js")).runDiscovery(...args);
+
+async function loginToSite(site: string): Promise<string> {
+  return (await import("../scraper/core/browser.js")).loginToSite(site);
+}
 
 interface LocalScrapingToolDeps {
   runDiscovery?: typeof runDiscovery;
@@ -581,6 +589,7 @@ export function registerLocalScrapingTools(
 async function checkPlaywrightReady(): Promise<{ ready: boolean; details: string }> {
   let browser;
   try {
+    const { chromium } = await import("playwright");
     browser = await chromium.launch({ headless: true });
     return {
       ready: true,

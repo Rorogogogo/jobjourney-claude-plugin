@@ -1,15 +1,19 @@
-import { chromium } from "playwright";
 import { z } from "zod";
 import { openDatabase } from "../storage/sqlite/db.js";
 import { SchedulesRepo } from "../storage/sqlite/schedules-repo.js";
 import { ScrapeRunsRepo } from "../storage/sqlite/scrape-runs-repo.js";
 import { ensureAgentRunning } from "../agent/process.js";
-import { loginToSite, hasCookies } from "../scraper/core/browser.js";
-import { runDiscovery } from "../discovery/core/run-discovery.js";
+import { hasCookies } from "../scraper/core/cookies.js";
 import { getActiveDiscoverySourceNames } from "../discovery/sources/registry.js";
 import { DiscoveryJobsRepo } from "../discovery/storage/discovery-jobs-repo.js";
 import { PLUGIN_NAME, PLUGIN_VERSION } from "../version.js";
 import { onScrapeComplete } from "./post-scrape.js";
+// Playwright, the browser helpers and the discovery engine load on first use: the desktop
+// service registers these tools at start-up and would otherwise hold them in memory while idle.
+const runDiscovery = async (...args) => (await import("../discovery/core/run-discovery.js")).runDiscovery(...args);
+async function loginToSite(site) {
+    return (await import("../scraper/core/browser.js")).loginToSite(site);
+}
 export function registerLocalScrapingTools(server, deps = {}) {
     const runDiscoveryImpl = deps.runDiscovery ?? runDiscovery;
     const getActiveDiscoverySourceNamesImpl = deps.getActiveDiscoverySourceNames ?? getActiveDiscoverySourceNames;
@@ -483,6 +487,7 @@ export function registerLocalScrapingTools(server, deps = {}) {
 async function checkPlaywrightReady() {
     let browser;
     try {
+        const { chromium } = await import("playwright");
         browser = await chromium.launch({ headless: true });
         return {
             ready: true,
