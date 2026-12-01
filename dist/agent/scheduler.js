@@ -1,17 +1,21 @@
 import cron from "node-cron";
 import { openDatabase } from "../storage/sqlite/db.js";
 import { SchedulesRepo } from "../storage/sqlite/schedules-repo.js";
-import { runDiscovery } from "../discovery/core/run-discovery.js";
 import { DiscoveryJobsRepo } from "../discovery/storage/discovery-jobs-repo.js";
 import { ScrapeRunsRepo } from "../storage/sqlite/scrape-runs-repo.js";
 import { onScrapeComplete } from "../tools/post-scrape.js";
+import { runInHelper } from "./helper-process.js";
+// Loaded when a schedule fires, not while the agent waits.
+const runDiscovery = async (...args) => (await import("../discovery/core/run-discovery.js")).runDiscovery(...args);
 export class AgentScheduler {
     tasks = new Map();
     dbPath;
     runDiscoveryImpl;
+    inProcess;
     constructor(dbPath, deps = {}) {
         this.dbPath = dbPath;
         this.runDiscoveryImpl = deps.runDiscovery ?? runDiscovery;
+        this.inProcess = deps.inProcess ?? Boolean(deps.runDiscovery);
     }
     discoveryLogger = (payload) => {
         console.log(`[agent:discover] ${JSON.stringify(payload)}`);
@@ -44,7 +48,19 @@ export class AgentScheduler {
             db.close();
         }
     }
-    async runScheduledJob(id, keyword, location, source, _runMode, sources, pages) {
+    /** A scheduled run, in a helper process so the agent never loads the browser. */
+    async runScheduledJob(id, keyword, location, source, runMode, sources, pages) {
+        if (this.inProcess || this.dbPath) {
+            return this.runScheduledJobInProcess(id, keyword, location, source, runMode, sources, pages);
+        }
+        try {
+            await runInHelper({ op: "schedule", id, keyword, location, source, runMode, sources, pages }).result;
+        }
+        catch (error) {
+            console.error(`[agent] scheduled discovery ${id} failed:`, error);
+        }
+    }
+    async runScheduledJobInProcess(id, keyword, location, source, _runMode, sources, pages) {
         const db = openDatabase(this.dbPath);
         const runsRepo = new ScrapeRunsRepo(db);
         const selectedSources = sources

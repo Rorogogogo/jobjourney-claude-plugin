@@ -1,16 +1,8 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import path from "node:path";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { chromium, type Browser, type BrowserContext, type Page } from "playwright";
-import { getJobJourneyPaths } from "../../config/paths.js";
+import { getCookiePath, hasCookies } from "./cookies.js";
 
-const COOKIE_DIR = "cookies";
-
-function getCookiePath(site: string): string {
-  const paths = getJobJourneyPaths();
-  const cookieDir = path.join(paths.dataDir, COOKIE_DIR);
-  mkdirSync(cookieDir, { recursive: true });
-  return path.join(cookieDir, `${site}.json`);
-}
+export { hasCookies };
 
 function getChromeExecutable(): string | undefined {
   if (
@@ -107,10 +99,6 @@ export async function loginToSite(site: string): Promise<string> {
   }
 }
 
-export function hasCookies(site: string): boolean {
-  const cookiePath = getCookiePath(site);
-  return existsSync(cookiePath);
-}
 
 // ---------------------------------------------------------------------------
 // Scraping overlay & stop controller

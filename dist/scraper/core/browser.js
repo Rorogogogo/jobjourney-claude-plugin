@@ -1,14 +1,7 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import path from "node:path";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { chromium } from "playwright";
-import { getJobJourneyPaths } from "../../config/paths.js";
-const COOKIE_DIR = "cookies";
-function getCookiePath(site) {
-    const paths = getJobJourneyPaths();
-    const cookieDir = path.join(paths.dataDir, COOKIE_DIR);
-    mkdirSync(cookieDir, { recursive: true });
-    return path.join(cookieDir, `${site}.json`);
-}
+import { getCookiePath, hasCookies } from "./cookies.js";
+export { hasCookies };
 function getChromeExecutable() {
     if (process.platform === "darwin" &&
         existsSync("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")) {
@@ -79,10 +72,6 @@ export async function loginToSite(site) {
         await browser.close();
         return `Login timed out after 5 minutes. Please try again.`;
     }
-}
-export function hasCookies(site) {
-    const cookiePath = getCookiePath(site);
-    return existsSync(cookiePath);
 }
 /**
  * Creates a stop controller that also listens for browser disconnect.

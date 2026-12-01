@@ -136,7 +136,13 @@ impl Desktop {
     ) -> Result<String, String> {
         let ep = self.endpoint().await?;
         let url = format!("http://127.0.0.1:{}/v1/tools/{tool}", ep.port);
-        let send = self.http.post(url).bearer_auth(&ep.token).json(&json!({ "arguments": args })).send();
+        let env = |k: &str| self.env.iter().find(|(name, _)| name == k).map(|(_, v)| v.as_str());
+        let mut body = json!({ "arguments": args });
+        // The service sends scrape results to this session's account.
+        if let (Some(url), Some(key)) = (env("JOBJOURNEY_API_URL"), env("JOBJOURNEY_API_KEY")) {
+            body["credentials"] = json!({ "apiUrl": url, "apiKey": key });
+        }
+        let send = self.http.post(url).bearer_auth(&ep.token).json(&body).send();
         let mut response = tokio::select! {
             r = send => r.map_err(|e| format!("The desktop service did not answer: {}", e.without_url()))?,
             _ = ct.cancelled() => return Err("Cancelled.".into()),
