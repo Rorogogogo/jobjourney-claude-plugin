@@ -1,14 +1,19 @@
 [package]
 name = "jobjourney-mcp"
-# Release builds report the npm package's version (JOBJOURNEY_VERSION, set by CI); this one
-# only shows up in local builds.
-version = "0.0.0"
+# Kept equal to package.json: the publish workflow bumps both. Release binaries are also
+# stamped with JOBJOURNEY_VERSION by CI.
+version = "4.1.0"
 edition = "2024"
 rust-version = "1.85"
 description = "JobJourney MCP server: a small native binary that MCP hosts launch directly"
 license = "AGPL-3.0-only"
 repository = "https://github.com/Rorogogogo/jobjourney-claude-plugin"
-publish = false
+homepage = "https://jobjourney.me"
+readme = "README.md"
+keywords = ["mcp", "jobjourney", "claude", "job-search", "ai"]
+categories = ["command-line-utilities"]
+# Test fixtures and the Node/Rust parity harness stay in the repo.
+exclude = ["fixtures/", "parity/"]
 
 [[bin]]
 name = "jobjourney-mcp"
