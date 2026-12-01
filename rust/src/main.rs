@@ -11,6 +11,12 @@ mod tools;
 
 use rmcp::ServiceExt;
 
+/// The npm package's version: release builds set `JOBJOURNEY_VERSION` from package.json.
+pub const VERSION: &str = match option_env!("JOBJOURNEY_VERSION") {
+    Some(v) => v,
+    None => env!("CARGO_PKG_VERSION"),
+};
+
 const USAGE: &str = "jobjourney-mcp: the JobJourney MCP server (stdio).
 
 Usage: jobjourney-mcp [--version | --list-tools]
@@ -24,7 +30,7 @@ fn main() -> std::process::ExitCode {
     let arg = std::env::args().nth(1);
     match arg.as_deref() {
         Some("--version" | "-V") => {
-            println!("jobjourney-mcp {}", env!("CARGO_PKG_VERSION"));
+            println!("jobjourney-mcp {VERSION}");
             return std::process::ExitCode::SUCCESS;
         }
         Some("--list-tools") => {
@@ -46,7 +52,10 @@ fn main() -> std::process::ExitCode {
 
     let _ = rustls::crypto::ring::default_provider().install_default();
     // One thread: a session server waits on stdin and the network, and threads cost memory.
-    let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().expect("runtime");
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .expect("runtime");
     match runtime.block_on(serve()) {
         Ok(()) => std::process::ExitCode::SUCCESS,
         Err(e) => {
@@ -64,7 +73,9 @@ async fn serve() -> Result<(), Box<dyn std::error::Error>> {
         env.push(("JOBJOURNEY_API_KEY".to_string(), key.to_string()));
     }
     let desktop = desktop::Desktop::new(desktop::data_dir(), env);
-    let service = server::Server::new(api, desktop).serve(rmcp::transport::stdio()).await?;
+    let service = server::Server::new(api, desktop)
+        .serve(rmcp::transport::stdio())
+        .await?;
     // Returns when the host closes stdin.
     service.waiting().await?;
     Ok(())

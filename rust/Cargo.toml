@@ -1,6 +1,8 @@
 [package]
 name = "jobjourney-mcp"
-version = "4.1.0"
+# Release builds report the npm package's version (JOBJOURNEY_VERSION, set by CI); this one
+# only shows up in local builds.
+version = "0.0.0"
 edition = "2024"
 rust-version = "1.85"
 description = "JobJourney MCP server: a small native binary that MCP hosts launch directly"

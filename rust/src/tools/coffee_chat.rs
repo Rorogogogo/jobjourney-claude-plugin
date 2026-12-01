@@ -15,7 +15,10 @@ pub async fn find_coffee_contacts(a: &Args<'_>, ctx: &Ctx<'_>) -> ToolResult {
     for topic in a.strings("help_topics").unwrap_or_default() {
         query.push_str(&format!("&helpTopics={}", q(topic)));
     }
-    let page = ctx.api.get(&format!("/api/v2/coffee-chats/profiles?{query}")).await?;
+    let page = ctx
+        .api
+        .get(&format!("/api/v2/coffee-chats/profiles?{query}"))
+        .await?;
     let profiles = items(&page);
     if profiles.is_empty() {
         return Ok("No coffee chat contacts found matching your criteria.".into());
@@ -38,8 +41,15 @@ pub async fn find_coffee_contacts(a: &Args<'_>, ctx: &Ctx<'_>) -> ToolResult {
             )
         })
         .collect();
-    let total = if page.truthy("totalCount") { num(&page["totalCount"]) } else { profiles.len().to_string() };
-    Ok(format!("Found {total} contact(s):\n\n{}", list.join("\n\n")))
+    let total = if page.truthy("totalCount") {
+        num(&page["totalCount"])
+    } else {
+        profiles.len().to_string()
+    };
+    Ok(format!(
+        "Found {total} contact(s):\n\n{}",
+        list.join("\n\n")
+    ))
 }
 
 pub async fn send_coffee_chat_request(a: &Args<'_>, ctx: &Ctx<'_>) -> ToolResult {
@@ -51,14 +61,23 @@ pub async fn send_coffee_chat_request(a: &Args<'_>, ctx: &Ctx<'_>) -> ToolResult
         )
         .await?;
     Ok(match error_code(&res) {
-        Some(code) => format!("Failed to send request: {}", res.text("message").unwrap_or(code)),
-        None => "Coffee chat request sent successfully! They'll be notified and can accept or decline.".into(),
+        Some(code) => format!(
+            "Failed to send request: {}",
+            res.text("message").unwrap_or(code)
+        ),
+        None => {
+            "Coffee chat request sent successfully! They'll be notified and can accept or decline."
+                .into()
+        }
     })
 }
 
 pub async fn get_coffee_chat_requests(a: &Args<'_>, ctx: &Ctx<'_>) -> ToolResult {
     let direction = a.s("direction").unwrap_or("sent");
-    let res = ctx.api.get(&format!("/api/v2/coffee-chats/requests/{}", seg(direction))).await?;
+    let res = ctx
+        .api
+        .get(&format!("/api/v2/coffee-chats/requests/{}", seg(direction)))
+        .await?;
     let requests = data_list(&res);
     if requests.is_empty() {
         return Ok(format!("No {direction} coffee chat requests found."));
@@ -67,27 +86,47 @@ pub async fn get_coffee_chat_requests(a: &Args<'_>, ctx: &Ctx<'_>) -> ToolResult
         .iter()
         .enumerate()
         .map(|(i, r)| {
-            let person = if direction == "sent" { r.text("receiverDisplayName") } else { r.text("senderDisplayName") };
-            let scheduled =
-                r.text("scheduledDateUtc").map(|s| format!("\n   Scheduled: {}", datetime(s))).unwrap_or_default();
+            let person = if direction == "sent" {
+                r.text("receiverDisplayName")
+            } else {
+                r.text("senderDisplayName")
+            };
+            let scheduled = r
+                .text("scheduledDateUtc")
+                .map(|s| format!("\n   Scheduled: {}", datetime(s)))
+                .unwrap_or_default();
             format!(
                 "{}. {} - {}\n   Message: {}...{scheduled}\n   ID: {}",
                 i + 1,
                 person.unwrap_or("Unknown"),
-                r.get("status").map(num).unwrap_or_else(|| "undefined".into()),
+                r.get("status")
+                    .map(num)
+                    .unwrap_or_else(|| "undefined".into()),
                 take(r.str_of("message").unwrap_or_default(), 80),
                 r.str_of("id").unwrap_or("undefined"),
             )
         })
         .collect();
-    Ok(format!("{} requests:\n\n{}", if direction == "sent" { "Sent" } else { "Received" }, list.join("\n\n")))
+    Ok(format!(
+        "{} requests:\n\n{}",
+        if direction == "sent" {
+            "Sent"
+        } else {
+            "Received"
+        },
+        list.join("\n\n")
+    ))
 }
 
 pub async fn get_my_coffee_profile(ctx: &Ctx<'_>) -> ToolResult {
     // A missing profile is an error answer; the TypeScript server turned any failure into this hint.
     let res = match ctx.api.get("/api/v2/coffee-chats/my-profile").await {
         Ok(res) => res,
-        Err(_) => return Ok("No coffee chat profile found. Use update_coffee_profile to create one.".into()),
+        Err(_) => {
+            return Ok(
+                "No coffee chat profile found. Use update_coffee_profile to create one.".into(),
+            );
+        }
     };
     if error_code(&res).is_some() {
         return Ok("No coffee chat profile found. Use update_coffee_profile to create one.".into());
@@ -95,7 +134,11 @@ pub async fn get_my_coffee_profile(ctx: &Ctx<'_>) -> ToolResult {
     let Some(p) = data(res) else {
         return Ok("No coffee chat profile found.".into());
     };
-    let topics: Vec<&str> = p.arr("helpTopics").iter().filter_map(Value::as_str).collect();
+    let topics: Vec<&str> = p
+        .arr("helpTopics")
+        .iter()
+        .filter_map(Value::as_str)
+        .collect();
     Ok(lines(vec![
         Some("Coffee Chat Profile".into()),
         Some(format!("Name: {}", p.text("displayName").unwrap_or("N/A"))),
@@ -103,14 +146,26 @@ pub async fn get_my_coffee_profile(ctx: &Ctx<'_>) -> ToolResult {
         p.text("bio").map(|v| format!("Bio: {v}")),
         p.text("industry").map(|v| format!("Industry: {v}")),
         (!topics.is_empty()).then(|| format!("Help Topics: {}", topics.join(", "))),
-        p.truthy("yearsExperience").then(|| format!("Experience: {} years", num(&p["yearsExperience"]))),
-        Some(format!("Available: {}", if p.get("isAvailable") == Some(&Value::Bool(false)) { "No" } else { "Yes" })),
+        p.truthy("yearsExperience")
+            .then(|| format!("Experience: {} years", num(&p["yearsExperience"]))),
+        Some(format!(
+            "Available: {}",
+            if p.get("isAvailable") == Some(&Value::Bool(false)) {
+                "No"
+            } else {
+                "Yes"
+            }
+        )),
     ]))
 }
 
 pub async fn update_coffee_profile(a: &Args<'_>, ctx: &Ctx<'_>) -> ToolResult {
     let mut body = Map::new();
-    for (key, arg) in [("headline", "headline"), ("bio", "bio"), ("industry", "industry")] {
+    for (key, arg) in [
+        ("headline", "headline"),
+        ("bio", "bio"),
+        ("industry", "industry"),
+    ] {
         if let Some(v) = a.s(arg) {
             body.insert(key.into(), json!(v));
         }
@@ -124,9 +179,18 @@ pub async fn update_coffee_profile(a: &Args<'_>, ctx: &Ctx<'_>) -> ToolResult {
     if let Some(v) = a.v("is_available") {
         body.insert("isAvailable".into(), v.clone());
     }
-    let res = ctx.api.post("/api/v2/coffee-chats/my-profile", Some(&Value::Object(body))).await?;
+    let res = ctx
+        .api
+        .post(
+            "/api/v2/coffee-chats/my-profile",
+            Some(&Value::Object(body)),
+        )
+        .await?;
     Ok(match error_code(&res) {
-        Some(code) => format!("Failed to update coffee profile: {}", res.text("message").unwrap_or(code)),
+        Some(code) => format!(
+            "Failed to update coffee profile: {}",
+            res.text("message").unwrap_or(code)
+        ),
         None => "Coffee chat profile updated successfully.".into(),
     })
 }
@@ -139,13 +203,29 @@ pub async fn delete_coffee_profile(ctx: &Ctx<'_>) -> ToolResult {
 pub async fn respond_coffee_chat(a: &Args<'_>, ctx: &Ctx<'_>) -> ToolResult {
     let action = a.req("action");
     ctx.api
-        .put(&format!("/api/v2/coffee-chats/requests/{}", seg(a.req("request_id"))), Some(&json!({ "action": action })))
+        .put(
+            &format!("/api/v2/coffee-chats/requests/{}", seg(a.req("request_id"))),
+            Some(&json!({ "action": action })),
+        )
         .await?;
-    Ok(format!("Coffee chat request {} successfully.", if action == "accept" { "accepted" } else { "declined" }))
+    Ok(format!(
+        "Coffee chat request {} successfully.",
+        if action == "accept" {
+            "accepted"
+        } else {
+            "declined"
+        }
+    ))
 }
 
 pub async fn get_coffee_chat_messages(a: &Args<'_>, ctx: &Ctx<'_>) -> ToolResult {
-    let res = ctx.api.get(&format!("/api/v2/coffee-chats/requests/{}/messages", seg(a.req("request_id")))).await?;
+    let res = ctx
+        .api
+        .get(&format!(
+            "/api/v2/coffee-chats/requests/{}/messages",
+            seg(a.req("request_id"))
+        ))
+        .await?;
     let messages = data_list(&res);
     if messages.is_empty() {
         return Ok("No messages in this conversation yet.".into());
@@ -167,7 +247,10 @@ pub async fn get_coffee_chat_messages(a: &Args<'_>, ctx: &Ctx<'_>) -> ToolResult
 pub async fn send_coffee_chat_message(a: &Args<'_>, ctx: &Ctx<'_>) -> ToolResult {
     ctx.api
         .post(
-            &format!("/api/v2/coffee-chats/requests/{}/messages", seg(a.req("request_id"))),
+            &format!(
+                "/api/v2/coffee-chats/requests/{}/messages",
+                seg(a.req("request_id"))
+            ),
             Some(&json!({ "content": a.req("content") })),
         )
         .await?;

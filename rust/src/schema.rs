@@ -22,7 +22,9 @@ pub fn find(name: &str) -> Option<&'static Value> {
 pub fn is_idempotency_key(value: &str) -> bool {
     let len = value.chars().count();
     (1..=100).contains(&len)
-        && value.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | ':' | '-'))
+        && value
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | ':' | '-'))
 }
 
 /// Checks `args` against `schema`, then fills in declared defaults. The first problem is the error.
@@ -31,8 +33,12 @@ pub fn validate(schema: &Value, args: &mut Map<String, Value>) -> Result<(), Str
     if let Some(required) = schema.get("required").and_then(Value::as_array) {
         for name in required.iter().filter_map(Value::as_str) {
             if args.get(name).is_none_or(Value::is_null) {
-                let kind = schema["properties"][name]["type"].as_str().unwrap_or("value");
-                return Err(format!("{name}: Invalid input: expected {kind}, received undefined"));
+                let kind = schema["properties"][name]["type"]
+                    .as_str()
+                    .unwrap_or("value");
+                return Err(format!(
+                    "{name}: Invalid input: expected {kind}, received undefined"
+                ));
             }
         }
     }
@@ -64,14 +70,20 @@ fn check(schema: &Value, value: &Value, path: &str) -> Result<(), String> {
             _ => true,
         };
         if !ok {
-            return Err(format!("{path}: Invalid input: expected {kind}, received {}", type_name(value)));
+            return Err(format!(
+                "{path}: Invalid input: expected {kind}, received {}",
+                type_name(value)
+            ));
         }
     }
     if let Some(options) = schema.get("enum").and_then(Value::as_array)
         && !options.contains(value)
     {
         let list: Vec<String> = options.iter().map(|o| o.to_string()).collect();
-        return Err(format!("{path}: Invalid option: expected one of {}", list.join("|")));
+        return Err(format!(
+            "{path}: Invalid option: expected one of {}",
+            list.join("|")
+        ));
     }
     if let Some(n) = value.as_f64() {
         if let Some(min) = schema.get("minimum").and_then(Value::as_f64)
@@ -91,13 +103,17 @@ fn check(schema: &Value, value: &Value, path: &str) -> Result<(), String> {
         {
             return Err(format!("{path}: at most {max} characters"));
         }
-        if schema.get("pattern").and_then(Value::as_str) == Some(IDEMPOTENCY_KEY_PATTERN) && !is_idempotency_key(s) {
+        if schema.get("pattern").and_then(Value::as_str) == Some(IDEMPOTENCY_KEY_PATTERN)
+            && !is_idempotency_key(s)
+        {
             return Err(format!("{path}: 1 to 100 letters, digits or . _ : -"));
         }
         if schema.get("format").and_then(Value::as_str) == Some("date-time")
             && chrono::DateTime::parse_from_rfc3339(s).is_err()
         {
-            return Err(format!("{path}: expected an ISO 8601 date-time with offset"));
+            return Err(format!(
+                "{path}: expected an ISO 8601 date-time with offset"
+            ));
         }
     }
     if let Some(items) = value.as_array() {
@@ -138,8 +154,21 @@ mod tests {
     use serde_json::json;
 
     const SUPPORTED: &[&str] = &[
-        "$schema", "additionalProperties", "default", "description", "enum", "format", "items",
-        "maxItems", "maxLength", "maximum", "minimum", "pattern", "properties", "required", "type",
+        "$schema",
+        "additionalProperties",
+        "default",
+        "description",
+        "enum",
+        "format",
+        "items",
+        "maxItems",
+        "maxLength",
+        "maximum",
+        "minimum",
+        "pattern",
+        "properties",
+        "required",
+        "type",
     ];
 
     fn keywords(schema: &Value, out: &mut Vec<String>) {
@@ -147,7 +176,11 @@ mod tests {
             for (k, v) in map {
                 out.push(k.clone());
                 match k.as_str() {
-                    "properties" => v.as_object().unwrap().values().for_each(|p| keywords(p, out)),
+                    "properties" => v
+                        .as_object()
+                        .unwrap()
+                        .values()
+                        .for_each(|p| keywords(p, out)),
                     "items" | "additionalProperties" => keywords(v, out),
                     _ => {}
                 }
@@ -161,7 +194,11 @@ mod tests {
             let mut found = Vec::new();
             keywords(&tool["inputSchema"], &mut found);
             for k in found {
-                assert!(SUPPORTED.contains(&k.as_str()), "{}: unsupported keyword {k}", tool["name"]);
+                assert!(
+                    SUPPORTED.contains(&k.as_str()),
+                    "{}: unsupported keyword {k}",
+                    tool["name"]
+                );
             }
             fn patterns(s: &Value, out: &mut Vec<String>) {
                 if let Some(m) = s.as_object() {
@@ -176,17 +213,30 @@ mod tests {
             }
             let mut ps = Vec::new();
             patterns(&tool["inputSchema"], &mut ps);
-            assert!(ps.iter().all(|p| p == IDEMPOTENCY_KEY_PATTERN), "{}: {ps:?}", tool["name"]);
+            assert!(
+                ps.iter().all(|p| p == IDEMPOTENCY_KEY_PATTERN),
+                "{}: {ps:?}",
+                tool["name"]
+            );
         }
     }
 
     #[test]
     fn there_are_74_tools_and_no_retired_ones() {
-        let names: Vec<&str> = definitions().iter().map(|t| t["name"].as_str().unwrap()).collect();
+        let names: Vec<&str> = definitions()
+            .iter()
+            .map(|t| t["name"].as_str().unwrap())
+            .collect();
         assert_eq!(names.len(), 74);
         for retired in [
-            "open_application_page", "extract_form_fields", "fill_form_field", "select_form_option",
-            "upload_resume", "click_element", "take_page_screenshot", "close_browser",
+            "open_application_page",
+            "extract_form_fields",
+            "fill_form_field",
+            "select_form_option",
+            "upload_resume",
+            "click_element",
+            "take_page_screenshot",
+            "close_browser",
         ] {
             assert!(!names.contains(&retired), "{retired} is retired");
         }
@@ -195,20 +245,35 @@ mod tests {
     #[test]
     fn validates_required_types_enums_and_defaults() {
         let schema = &find("discover_jobs").unwrap()["inputSchema"];
-        let mut args = json!({"keyword": "rust", "location": "Sydney", "pages": 2}).as_object().unwrap().clone();
+        let mut args = json!({"keyword": "rust", "location": "Sydney", "pages": 2})
+            .as_object()
+            .unwrap()
+            .clone();
         validate(schema, &mut args).unwrap();
         assert_eq!(args["career_discovery"], json!(false));
 
         let mut missing = json!({"keyword": "rust"}).as_object().unwrap().clone();
-        assert_eq!(validate(schema, &mut missing).unwrap_err(), "location: Invalid input: expected string, received undefined");
+        assert_eq!(
+            validate(schema, &mut missing).unwrap_err(),
+            "location: Invalid input: expected string, received undefined"
+        );
 
         let schema = &find("update_job_status").unwrap()["inputSchema"];
-        let mut bad = json!({"job_id": "1", "status": "hired"}).as_object().unwrap().clone();
-        assert!(validate(schema, &mut bad).unwrap_err().starts_with("status: Invalid option: expected one of \"saved\"|"));
+        let mut bad = json!({"job_id": "1", "status": "hired"})
+            .as_object()
+            .unwrap()
+            .clone();
+        assert!(
+            validate(schema, &mut bad)
+                .unwrap_err()
+                .starts_with("status: Invalid option: expected one of \"saved\"|")
+        );
 
         let schema = &find("record_application_outcome").unwrap()["inputSchema"];
         let mut key = json!({"job_id": "1", "outcome": "failed", "idempotency_key": "has space"})
-            .as_object().unwrap().clone();
+            .as_object()
+            .unwrap()
+            .clone();
         assert!(validate(schema, &mut key).is_err());
         let mut when = json!({"job_id": "1", "outcome": "failed", "idempotency_key": "k", "observed_at": "yesterday"})
             .as_object().unwrap().clone();
@@ -218,7 +283,13 @@ mod tests {
     #[test]
     fn checks_nested_array_items() {
         let schema = &find("update_profile_skills").unwrap()["inputSchema"];
-        let mut bad = json!({"skills": [{"name": 3}]}).as_object().unwrap().clone();
-        assert_eq!(validate(schema, &mut bad).unwrap_err(), "skills[0].name: Invalid input: expected string, received number");
+        let mut bad = json!({"skills": [{"name": 3}]})
+            .as_object()
+            .unwrap()
+            .clone();
+        assert_eq!(
+            validate(schema, &mut bad).unwrap_err(),
+            "skills[0].name: Invalid input: expected string, received number"
+        );
     }
 }

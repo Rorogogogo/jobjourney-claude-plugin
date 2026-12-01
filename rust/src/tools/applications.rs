@@ -19,7 +19,12 @@ const PLACEHOLDER_URL_PREFIX: &str = "https://jobjourney.me/manual/";
 fn status_number(status: &Value) -> Option<i64> {
     match status {
         Value::Number(n) => n.as_f64().filter(|f| f.fract() == 0.0).map(|f| f as i64),
-        Value::String(s) => s.trim().parse::<f64>().ok().filter(|f| f.fract() == 0.0).map(|f| f as i64),
+        Value::String(s) => s
+            .trim()
+            .parse::<f64>()
+            .ok()
+            .filter(|f| f.fract() == 0.0)
+            .map(|f| f as i64),
         _ => None,
     }
 }
@@ -33,7 +38,8 @@ fn status_name(status: &Value) -> String {
 
 /// Applied or any later stage. Rejected counts: the user applied before being turned down.
 pub fn has_applied(job: &Value) -> bool {
-    job.truthy("appliedOnUtc") || status_number(&job["status"]).is_some_and(|s| (APPLIED..=REJECTED).contains(&s))
+    job.truthy("appliedOnUtc")
+        || status_number(&job["status"]).is_some_and(|s| (APPLIED..=REJECTED).contains(&s))
 }
 
 pub fn apply_url(job: &Value) -> Option<String> {
@@ -51,7 +57,11 @@ fn present(value: Option<&Value>) -> bool {
 
 /// `present(value) ? value : null`.
 fn or(value: Option<&Value>) -> Value {
-    if present(value) { value.cloned().unwrap_or(Value::Null) } else { Value::Null }
+    if present(value) {
+        value.cloned().unwrap_or(Value::Null)
+    } else {
+        Value::Null
+    }
 }
 
 /// `value ?? null`.
@@ -76,7 +86,8 @@ fn attempt_key(content: &str) -> Option<&str> {
     let mut rest = content;
     while let Some(at) = rest.find("[jj-attempt ") {
         let after = &rest[at + "[jj-attempt ".len()..];
-        let end = after.find(|c: char| !(c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | ':' | '-')));
+        let end = after
+            .find(|c: char| !(c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | ':' | '-')));
         if let Some(end) = end
             && (1..=100).contains(&end)
             && after[end..].starts_with(']')
@@ -91,7 +102,11 @@ fn attempt_key(content: &str) -> Option<&str> {
 fn note_outcome(content: &str) -> String {
     content
         .strip_prefix("Application attempt: ")
-        .map(|r| r.chars().take_while(|c| c.is_ascii_lowercase() || *c == '_').collect::<String>())
+        .map(|r| {
+            r.chars()
+                .take_while(|c| c.is_ascii_lowercase() || *c == '_')
+                .collect::<String>()
+        })
         .filter(|s| !s.is_empty())
         .unwrap_or_else(|| "unknown".into())
 }
@@ -116,7 +131,10 @@ pub fn prior_attempts(job: &Value) -> Vec<Value> {
 pub fn select_cv<'a>(cvs: &'a [Value], cv_id: Option<&str>) -> Option<&'a Value> {
     match cv_id {
         Some(id) => cvs.iter().find(|cv| cv.str_of("id") == Some(id)),
-        None => cvs.iter().find(|cv| cv.truthy("isPrimary")).or_else(|| cvs.first()),
+        None => cvs
+            .iter()
+            .find(|cv| cv.truthy("isPrimary"))
+            .or_else(|| cvs.first()),
     }
 }
 
@@ -149,7 +167,8 @@ pub fn context_revision(job: &Value, cv: Option<&Value>) -> String {
         first_set(job, &["coverLetterGeneratedOnUtc"]),
         job.arr("notes").len().to_string(),
         cv.map(|c| first_set(c, &["id"])).unwrap_or_default(),
-        cv.map(|c| first_set(c, &["updatedOnUtc", "createdOnUtc"])).unwrap_or_default(),
+        cv.map(|c| first_set(c, &["updatedOnUtc", "createdOnUtc"]))
+            .unwrap_or_default(),
     ];
     let digest = Sha256::digest(parts.join("|").as_bytes());
     digest.iter().take(8).map(|b| format!("{b:02x}")).collect()
@@ -169,7 +188,10 @@ fn document_summary(cv: &Value) -> Value {
 }
 
 /// Profile facts for the form, with every unanswered question listed rather than guessed.
-pub fn profile_facts(p: &Value, include_voluntary: bool) -> (Value, Vec<&'static str>, Option<Value>) {
+pub fn profile_facts(
+    p: &Value,
+    include_voluntary: bool,
+) -> (Value, Vec<&'static str>, Option<Value>) {
     let salary = if present(p.get("salaryMin")) || present(p.get("salaryMax")) {
         json!({
             "min": nn(p.get("salaryMin")),
@@ -217,7 +239,11 @@ pub fn profile_facts(p: &Value, include_voluntary: bool) -> (Value, Vec<&'static
     });
 
     let mut unknown = Vec::new();
-    let location = if facts["location"].is_null() { &facts["city"] } else { &facts["location"] };
+    let location = if facts["location"].is_null() {
+        &facts["city"]
+    } else {
+        &facts["location"]
+    };
     let checks: [(&str, &Value); 7] = [
         ("phone", &facts["phone"]),
         ("location", location),
@@ -258,7 +284,11 @@ async fn cvs(api: &Api) -> Result<Vec<Value>, ToolError> {
 async fn load_job(api: &Api, job_id: &str) -> Result<Value, ToolError> {
     api.get_data(&format!("/api/v2/jobs/{}", seg(job_id)))
         .await?
-        .ok_or_else(|| ToolError(format!("Job {job_id} was not found. Save it first with save_job.")))
+        .ok_or_else(|| {
+            ToolError(format!(
+                "Job {job_id} was not found. Save it first with save_job."
+            ))
+        })
 }
 
 fn pretty(value: &Value) -> String {
@@ -284,7 +314,11 @@ pub async fn list_application_candidates(a: &Args<'_>, ctx: &Ctx<'_>) -> ToolRes
         }
     };
     if let Some(min) = a.n("min_match_score") {
-        jobs.retain(|j| j.get("matchScore").and_then(Value::as_f64).is_some_and(|s| s >= min));
+        jobs.retain(|j| {
+            j.get("matchScore")
+                .and_then(Value::as_f64)
+                .is_some_and(|s| s >= min)
+        });
     }
 
     let all_cvs = cvs(ctx.api).await?;
@@ -315,17 +349,25 @@ pub async fn list_application_candidates(a: &Args<'_>, ctx: &Ctx<'_>) -> ToolRes
 }
 
 pub async fn get_application_context(a: &Args<'_>, ctx: &Ctx<'_>) -> ToolResult {
-    let (job, profile, all_cvs) =
-        tokio::join!(load_job(ctx.api, a.req("job_id")), ctx.api.get_data("/api/v2/profile"), cvs(ctx.api));
+    let (job, profile, all_cvs) = tokio::join!(
+        load_job(ctx.api, a.req("job_id")),
+        ctx.api.get_data("/api/v2/profile"),
+        cvs(ctx.api)
+    );
     let (job, profile, all_cvs) = (job?, profile?.unwrap_or_else(|| json!({})), all_cvs?);
     let cv_id = a.s("cv_id");
     let cv = select_cv(&all_cvs, cv_id);
     if let Some(id) = cv_id
         && cv.is_none()
     {
-        return Err(ToolError(format!("CV {id} was not found among the user's CVs.")));
+        return Err(ToolError(format!(
+            "CV {id} was not found among the user's CVs."
+        )));
     }
-    let (facts, unknown, voluntary) = profile_facts(&profile, a.b("include_voluntary_disclosures").unwrap_or(false));
+    let (facts, unknown, voluntary) = profile_facts(
+        &profile,
+        a.b("include_voluntary_disclosures").unwrap_or(false),
+    );
 
     let mut out = Map::new();
     out.insert("jobId".into(), nn(job.get("id")));
@@ -408,11 +450,18 @@ pub fn attempt_note(input: &OutcomeInput<'_>, observed_at: &str) -> String {
         format!(
             "Application attempt: {}{}",
             input.outcome,
-            input.confirmation.map(|c| format!(" ({})", c.replacen('_', " ", 1))).unwrap_or_default()
+            input
+                .confirmation
+                .map(|c| format!(" ({})", c.replacen('_', " ", 1)))
+                .unwrap_or_default()
         ),
         format!(
             "Reported by: {}, at {observed_at}. Not verified by JobJourney.",
-            input.host.map(str::trim).filter(|h| !h.is_empty()).unwrap_or("an external agent")
+            input
+                .host
+                .map(str::trim)
+                .filter(|h| !h.is_empty())
+                .unwrap_or("an external agent")
         ),
     ];
     if let Some(r) = input.confirmation_reference {
@@ -420,7 +469,11 @@ pub fn attempt_note(input: &OutcomeInput<'_>, observed_at: &str) -> String {
     }
     lines.push(format!(
         "Evidence: {}",
-        input.evidence.map(str::trim).filter(|e| !e.is_empty()).unwrap_or("none provided")
+        input
+            .evidence
+            .map(str::trim)
+            .filter(|e| !e.is_empty())
+            .unwrap_or("none provided")
     ));
     if let Some(d) = input.details {
         lines.push(format!("Details: {d}"));
@@ -452,7 +505,9 @@ pub async fn record_outcome(input: &OutcomeInput<'_>, api: &Api) -> Result<Value
     let job = load_job(api, input.job_id).await?;
     let job_id = first_set(&job, &["id"]);
     let previous = status_number(&job["status"]);
-    let existing = prior_attempts(&job).into_iter().find(|a| a["idempotencyKey"] == input.idempotency_key);
+    let existing = prior_attempts(&job)
+        .into_iter()
+        .find(|a| a["idempotencyKey"] == input.idempotency_key);
     if let Some(existing) = existing {
         if existing["outcome"] != input.outcome {
             return Err(ToolError(format!(
@@ -476,13 +531,18 @@ pub async fn record_outcome(input: &OutcomeInput<'_>, api: &Api) -> Result<Value
     // sets the (already set) status again and then adds the note.
     let target = next_status(input.outcome, input.confirmation, previous);
     if let Some(target) = target {
-        api.put(&format!("/api/v2/jobs/{}/status/{target}", seg(&job_id)), None).await?;
+        api.put(
+            &format!("/api/v2/jobs/{}/status/{target}", seg(&job_id)),
+            None,
+        )
+        .await?;
     }
 
-    let observed_at = input
-        .observed_at
-        .map(str::to_string)
-        .unwrap_or_else(|| chrono::Utc::now().format("%Y-%m-%dT%H:%M:%S%.3fZ").to_string());
+    let observed_at = input.observed_at.map(str::to_string).unwrap_or_else(|| {
+        chrono::Utc::now()
+            .format("%Y-%m-%dT%H:%M:%S%.3fZ")
+            .to_string()
+    });
     let note = api
         .post(
             &format!("/api/v2/jobs/{}/notes", seg(&job_id)),
@@ -491,7 +551,9 @@ pub async fn record_outcome(input: &OutcomeInput<'_>, api: &Api) -> Result<Value
         .await?;
     let note_id = data(note).map(|n| nn(n.get("id"))).unwrap_or(Value::Null);
 
-    let final_status = target.map(|t| json!(t)).unwrap_or_else(|| job["status"].clone());
+    let final_status = target
+        .map(|t| json!(t))
+        .unwrap_or_else(|| job["status"].clone());
     Ok(json!({
         "jobId": nn(job.get("id")),
         "duplicate": false,
@@ -530,14 +592,22 @@ mod tests {
         assert!(!has_applied(&json!({"status": 1})));
         assert!(has_applied(&json!({"status": "2"})));
         assert!(has_applied(&json!({"status": 6})));
-        assert!(has_applied(&json!({"status": 1, "appliedOnUtc": "2026-01-01"})));
+        assert!(has_applied(
+            &json!({"status": 1, "appliedOnUtc": "2026-01-01"})
+        ));
         assert!(!has_applied(&json!({"status": 0})));
     }
 
     #[test]
     fn placeholder_urls_are_not_apply_urls() {
-        assert_eq!(apply_url(&json!({"jobUrl": "https://jobjourney.me/manual/1"})), None);
-        assert_eq!(apply_url(&json!({"jobUrl": " https://x.com/j "})), Some("https://x.com/j".into()));
+        assert_eq!(
+            apply_url(&json!({"jobUrl": "https://jobjourney.me/manual/1"})),
+            None
+        );
+        assert_eq!(
+            apply_url(&json!({"jobUrl": " https://x.com/j "})),
+            Some("https://x.com/j".into())
+        );
         assert_eq!(apply_url(&json!({"jobUrl": null})), None);
     }
 
@@ -556,10 +626,19 @@ mod tests {
 
     #[test]
     fn only_confirmed_submissions_from_saved_or_expired_advance() {
-        assert_eq!(next_status("submitted", Some("user_confirmed"), Some(1)), Some(2));
-        assert_eq!(next_status("submitted", Some("observed_confirmation"), Some(0)), Some(2));
+        assert_eq!(
+            next_status("submitted", Some("user_confirmed"), Some(1)),
+            Some(2)
+        );
+        assert_eq!(
+            next_status("submitted", Some("observed_confirmation"), Some(0)),
+            Some(2)
+        );
         assert_eq!(next_status("submitted", None, Some(1)), None);
-        assert_eq!(next_status("submitted", Some("user_confirmed"), Some(3)), None);
+        assert_eq!(
+            next_status("submitted", Some("user_confirmed"), Some(3)),
+            None
+        );
         assert_eq!(next_status("failed", Some("user_confirmed"), Some(1)), None);
     }
 
@@ -590,14 +669,18 @@ mod tests {
         let job = json!({"id": "j1", "status": 1, "createdOnUtc": "2026-01-01"});
         let expected = {
             let d = Sha256::digest(b"j1|1|2026-01-01|||0||");
-            d.iter().take(8).map(|b| format!("{b:02x}")).collect::<String>()
+            d.iter()
+                .take(8)
+                .map(|b| format!("{b:02x}"))
+                .collect::<String>()
         };
         assert_eq!(context_revision(&job, None), expected);
     }
 
     #[test]
     fn unknown_facts_are_listed_not_guessed() {
-        let (facts, unknown, voluntary) = profile_facts(&json!({"firstName": "A", "city": "Sydney"}), false);
+        let (facts, unknown, voluntary) =
+            profile_facts(&json!({"firstName": "A", "city": "Sydney"}), false);
         assert_eq!(facts["name"]["first"], "A");
         assert!(!unknown.contains(&"location"));
         assert!(unknown.contains(&"work authorization"));

@@ -21,8 +21,15 @@ mod profile;
 mod scraping;
 mod subscription;
 
-pub const STATUS_TEXT: [&str; 7] =
-    ["Expired", "Saved", "Applied", "Initial Interview", "Final Interview", "Offered", "Rejected"];
+pub const STATUS_TEXT: [&str; 7] = [
+    "Expired",
+    "Saved",
+    "Applied",
+    "Initial Interview",
+    "Final Interview",
+    "Offered",
+    "Rejected",
+];
 
 pub fn status_code(name: &str) -> Option<u8> {
     Some(match name {
@@ -86,7 +93,10 @@ pub struct Args<'a>(pub &'a Map<String, Value>);
 impl<'a> Args<'a> {
     /// A string argument that is present and not empty (`if (args.x)`).
     pub fn s(&self, name: &str) -> Option<&'a str> {
-        self.0.get(name).and_then(Value::as_str).filter(|s| !s.is_empty())
+        self.0
+            .get(name)
+            .and_then(Value::as_str)
+            .filter(|s| !s.is_empty())
     }
 
     /// A required string argument (the schema already checked it).
@@ -112,7 +122,10 @@ impl<'a> Args<'a> {
     }
 
     pub fn strings(&self, name: &str) -> Option<Vec<&'a str>> {
-        self.0.get(name).and_then(Value::as_array).map(|a| a.iter().filter_map(Value::as_str).collect())
+        self.0
+            .get(name)
+            .and_then(Value::as_array)
+            .map(|a| a.iter().filter_map(Value::as_str).collect())
     }
 }
 
@@ -144,16 +157,48 @@ pub async fn call(name: &str, args: &Map<String, Value>, ctx: &Ctx<'_>) -> Optio
         // Profile
         "get_profile" => profile::get_profile(ctx).await,
         "update_profile_basic" => profile::update_profile_basic(&a, ctx).await,
-        "update_profile_skills" => profile::put_section(&a, ctx, "skills", "skills", "Skills updated successfully.").await,
+        "update_profile_skills" => {
+            profile::put_section(&a, ctx, "skills", "skills", "Skills updated successfully.").await
+        }
         "update_profile_employment" => {
-            profile::put_section(&a, ctx, "employment", "employments", "Employment history updated successfully.").await
+            profile::put_section(
+                &a,
+                ctx,
+                "employment",
+                "employments",
+                "Employment history updated successfully.",
+            )
+            .await
         }
         "update_profile_education" => {
-            profile::put_section(&a, ctx, "education", "educations", "Education history updated successfully.").await
+            profile::put_section(
+                &a,
+                ctx,
+                "education",
+                "educations",
+                "Education history updated successfully.",
+            )
+            .await
         }
-        "update_profile_projects" => profile::put_section(&a, ctx, "projects", "projects", "Projects updated successfully.").await,
+        "update_profile_projects" => {
+            profile::put_section(
+                &a,
+                ctx,
+                "projects",
+                "projects",
+                "Projects updated successfully.",
+            )
+            .await
+        }
         "update_profile_references" => {
-            profile::put_section(&a, ctx, "references", "references", "References updated successfully.").await
+            profile::put_section(
+                &a,
+                ctx,
+                "references",
+                "references",
+                "References updated successfully.",
+            )
+            .await
         }
         "update_full_profile" => profile::update_full_profile(&a, ctx).await,
         "get_public_portfolio" => profile::get_public_portfolio(&a, ctx).await,
@@ -227,7 +272,10 @@ impl J for Value {
     }
 
     fn arr(&self, key: &str) -> &[Value] {
-        self.get(key).and_then(Value::as_array).map(Vec::as_slice).unwrap_or(&[])
+        self.get(key)
+            .and_then(Value::as_array)
+            .map(Vec::as_slice)
+            .unwrap_or(&[])
     }
 
     fn truthy(&self, key: &str) -> bool {

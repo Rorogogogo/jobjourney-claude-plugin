@@ -33,11 +33,15 @@ impl Api {
             .connect_timeout(Duration::from_secs(15))
             // AI routes (cover letters, CVs) can take a while.
             .timeout(Duration::from_secs(180))
-            .user_agent(concat!("jobjourney-mcp/", env!("CARGO_PKG_VERSION")))
+            .user_agent(format!("jobjourney-mcp/{}", crate::VERSION))
             .build()
             .expect("HTTP client");
         let base = base.into().trim_end_matches('/').to_string();
-        Self { http, base, api_key: api_key.filter(|k| !k.trim().is_empty()) }
+        Self {
+            http,
+            base,
+            api_key: api_key.filter(|k| !k.trim().is_empty()),
+        }
     }
 
     pub fn from_env() -> Self {
@@ -57,7 +61,9 @@ impl Api {
     }
 
     fn request(&self, method: Method, endpoint: &str) -> reqwest::RequestBuilder {
-        let mut req = self.http.request(method, format!("{}{}", self.base, endpoint));
+        let mut req = self
+            .http
+            .request(method, format!("{}{}", self.base, endpoint));
         if let Some(key) = &self.api_key {
             req = req.header("X-API-Key", key);
         }
@@ -65,19 +71,29 @@ impl Api {
     }
 
     pub async fn get(&self, endpoint: &str) -> Result<Value, ApiError> {
-        self.send(self.request(Method::GET, endpoint).header(header::CONTENT_TYPE, "application/json")).await
+        self.send(
+            self.request(Method::GET, endpoint)
+                .header(header::CONTENT_TYPE, "application/json"),
+        )
+        .await
     }
 
     pub async fn delete(&self, endpoint: &str) -> Result<Value, ApiError> {
-        self.send(self.request(Method::DELETE, endpoint).header(header::CONTENT_TYPE, "application/json")).await
+        self.send(
+            self.request(Method::DELETE, endpoint)
+                .header(header::CONTENT_TYPE, "application/json"),
+        )
+        .await
     }
 
     pub async fn post(&self, endpoint: &str, body: Option<&Value>) -> Result<Value, ApiError> {
-        self.send(with_body(self.request(Method::POST, endpoint), body)).await
+        self.send(with_body(self.request(Method::POST, endpoint), body))
+            .await
     }
 
     pub async fn put(&self, endpoint: &str, body: Option<&Value>) -> Result<Value, ApiError> {
-        self.send(with_body(self.request(Method::PUT, endpoint), body)).await
+        self.send(with_body(self.request(Method::PUT, endpoint), body))
+            .await
     }
 
     /// A multipart form POST. Answers the status and the raw body: callers word their own failure.
@@ -112,8 +128,12 @@ impl Api {
         if text.trim().is_empty() {
             return Ok(Value::Null);
         }
-        serde_json::from_str(&text)
-            .map_err(|_| ApiError(format!("API answered {status} with a body that is not JSON: {}", clip(&text, 200))))
+        serde_json::from_str(&text).map_err(|_| {
+            ApiError(format!(
+                "API answered {status} with a body that is not JSON: {}",
+                clip(&text, 200)
+            ))
+        })
     }
 }
 
@@ -132,18 +152,31 @@ fn transport_error(error: reqwest::Error) -> ApiError {
     if error.is_connect() {
         return ApiError(format!(
             "Could not reach the JobJourney API ({}). Check JOBJOURNEY_API_URL and your connection.",
-            error.url().map(|u| u.origin().ascii_serialization()).unwrap_or_default()
+            error
+                .url()
+                .map(|u| u.origin().ascii_serialization())
+                .unwrap_or_default()
         ));
     }
-    ApiError(format!("Request to the JobJourney API failed: {}", error.without_url()))
+    ApiError(format!(
+        "Request to the JobJourney API failed: {}",
+        error.without_url()
+    ))
 }
 
 /// A failed call's message: the API's own (`{ errorCode, message }`) when it sent one.
 pub fn describe_failure(status: u16, body: &str) -> String {
     if let Ok(Value::Object(envelope)) = serde_json::from_str::<Value>(body)
-        && let Some(message) = envelope.get("message").and_then(Value::as_str).filter(|m| !m.is_empty())
+        && let Some(message) = envelope
+            .get("message")
+            .and_then(Value::as_str)
+            .filter(|m| !m.is_empty())
     {
-        return match envelope.get("errorCode").and_then(Value::as_str).filter(|c| !c.is_empty()) {
+        return match envelope
+            .get("errorCode")
+            .and_then(Value::as_str)
+            .filter(|c| !c.is_empty())
+        {
             Some(code) => format!("{message} ({code})"),
             None => message.to_string(),
         };
@@ -161,7 +194,10 @@ pub fn data(envelope: Value) -> Option<Value> {
 
 /// The envelope's `errorCode`, when set.
 pub fn error_code(envelope: &Value) -> Option<&str> {
-    envelope.get("errorCode").and_then(Value::as_str).filter(|c| !c.is_empty())
+    envelope
+        .get("errorCode")
+        .and_then(Value::as_str)
+        .filter(|c| !c.is_empty())
 }
 
 pub fn clip(text: &str, max_chars: usize) -> String {
@@ -185,7 +221,10 @@ mod tests {
     #[test]
     fn failure_uses_the_envelope_message() {
         assert_eq!(
-            describe_failure(404, r#"{"errorCode":"NOT_FOUND","message":"Job not found"}"#),
+            describe_failure(
+                404,
+                r#"{"errorCode":"NOT_FOUND","message":"Job not found"}"#
+            ),
             "Job not found (NOT_FOUND)"
         );
         assert_eq!(describe_failure(400, r#"{"message":"Bad"}"#), "Bad");
@@ -195,6 +234,9 @@ mod tests {
     #[test]
     fn data_ignores_null() {
         assert_eq!(data(serde_json::json!({"data": null})), None);
-        assert_eq!(data(serde_json::json!({"data": 3})), Some(serde_json::json!(3)));
+        assert_eq!(
+            data(serde_json::json!({"data": 3})),
+            Some(serde_json::json!(3))
+        );
     }
 }

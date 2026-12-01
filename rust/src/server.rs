@@ -3,8 +3,8 @@
 use std::sync::Arc;
 
 use rmcp::model::{
-    CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, Implementation, ListToolsResult,
-    PaginatedRequestParams, ServerCapabilities, ServerConfig, Tool,
+    CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, Implementation,
+    ListToolsResult, PaginatedRequestParams, ServerCapabilities, ServerConfig, Tool,
 };
 use rmcp::service::RequestContext;
 use rmcp::{ErrorData as McpError, RoleServer, ServerHandler};
@@ -39,30 +39,57 @@ impl Server {
                 tool
             })
             .collect();
-        Self { api, desktop, tools }
+        Self {
+            api,
+            desktop,
+            tools,
+        }
     }
 
     /// Runs a call; also used by tests without a client connection.
-    pub async fn run(&self, name: &str, arguments: Option<Map<String, Value>>, progress: Progress, ct: tokio_util::sync::CancellationToken) -> Result<CallToolResult, McpError> {
+    pub async fn run(
+        &self,
+        name: &str,
+        arguments: Option<Map<String, Value>>,
+        progress: Progress,
+        ct: tokio_util::sync::CancellationToken,
+    ) -> Result<CallToolResult, McpError> {
         let Some(def) = schema::find(name) else {
-            return Err(McpError::invalid_params(format!("Unknown tool: {name}"), None));
+            return Err(McpError::invalid_params(
+                format!("Unknown tool: {name}"),
+                None,
+            ));
         };
         let mut args = arguments.unwrap_or_default();
         if let Err(problem) = schema::validate(&def["inputSchema"], &mut args) {
-            return Err(McpError::invalid_params(format!(
-                "Tool '{name}' parameter validation failed: {problem}. Please check the parameter types and values according to the tool's schema."
-            ), None));
+            return Err(McpError::invalid_params(
+                format!(
+                    "Tool '{name}' parameter validation failed: {problem}. Please check the parameter types and values according to the tool's schema."
+                ),
+                None,
+            ));
         }
         if self.api.api_key().is_none() && !tools_without_key(name) {
             return Ok(CallToolResult::error(vec![ContentBlock::text(
                 "JOBJOURNEY_API_KEY is not set. Create an API key in JobJourney (Settings > API keys) and add it to this MCP server's environment.",
             )]));
         }
-        let ctx = Ctx { api: &self.api, desktop: &self.desktop, progress, ct };
+        let ctx = Ctx {
+            api: &self.api,
+            desktop: &self.desktop,
+            progress,
+            ct,
+        };
         match tools::call(name, &args, &ctx).await {
             Some(Ok(text)) => Ok(CallToolResult::success(vec![ContentBlock::text(text)])),
-            Some(Err(e)) => Ok(CallToolResult::error(vec![ContentBlock::text(format!("Tool '{name}' execution failed: {}", e.0))])),
-            None => Err(McpError::invalid_params(format!("Unknown tool: {name}"), None)),
+            Some(Err(e)) => Ok(CallToolResult::error(vec![ContentBlock::text(format!(
+                "Tool '{name}' execution failed: {}",
+                e.0
+            ))])),
+            None => Err(McpError::invalid_params(
+                format!("Unknown tool: {name}"),
+                None,
+            )),
         }
     }
 }
@@ -71,15 +98,22 @@ impl Server {
 fn tools_without_key(name: &str) -> bool {
     matches!(
         name,
-        "check_for_updates" | "list_schedules" | "toggle_schedule" | "delete_schedule" | "delete_all_schedules"
-            | "get_latest_discovery_report" | "login_jobsite" | "check_login_status" | "setup_local_scraping"
+        "check_for_updates"
+            | "list_schedules"
+            | "toggle_schedule"
+            | "delete_schedule"
+            | "delete_all_schedules"
+            | "get_latest_discovery_report"
+            | "login_jobsite"
+            | "check_login_status"
+            | "setup_local_scraping"
     )
 }
 
 impl ServerHandler for Server {
     fn get_info(&self) -> ServerConfig {
         ServerConfig::new(ServerCapabilities::builder().enable_tools().build())
-            .with_server_info(Implementation::new(NAME, env!("CARGO_PKG_VERSION")))
+            .with_server_info(Implementation::new(NAME, crate::VERSION))
     }
 
     async fn list_tools(
@@ -100,7 +134,14 @@ impl ServerHandler for Server {
         context: RequestContext<RoleServer>,
     ) -> Result<CallToolResponse, McpError> {
         let progress = Progress::new(context.peer.clone(), context.meta.get_progress_token());
-        let result = self.run(&request.name, request.arguments, progress, context.ct.clone()).await?;
+        let result = self
+            .run(
+                &request.name,
+                request.arguments,
+                progress,
+                context.ct.clone(),
+            )
+            .await?;
         Ok(CallToolResponse::Complete(result))
     }
 }

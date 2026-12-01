@@ -21,13 +21,16 @@ pub const FORWARDED: &[&str] = &[
 ];
 
 pub async fn forward(name: &str, args: &Map<String, Value>, ctx: &Ctx<'_>) -> ToolResult {
-    ctx.desktop.call(name, args, &ctx.progress, &ctx.ct).await.map_err(ToolError)
+    ctx.desktop
+        .call(name, args, &ctx.progress, &ctx.ct)
+        .await
+        .map_err(ToolError)
 }
 
 pub const PACKAGE: &str = "jobjourney-claude-plugin";
 
 pub async fn check_for_updates() -> ToolResult {
-    let current = env!("CARGO_PKG_VERSION");
+    let current = crate::VERSION;
     let (latest, error) = match latest_version().await {
         Ok(v) => (v, String::new()),
         Err(e) => (String::new(), e),
@@ -36,16 +39,47 @@ pub async fn check_for_updates() -> ToolResult {
     let lines = [
         "# Plugin Update Status".to_string(),
         format!("- Current version: {current}"),
-        format!("- Latest version: {}", if latest.is_empty() { "unavailable" } else { &latest }),
-        format!("- Update available: {}", if !error.is_empty() { "unknown" } else if update { "yes" } else { "no" }),
-        if error.is_empty() { String::new() } else { format!("- Check status: {error}") },
-        if update { format!("- Update command: npx -y {PACKAGE}@latest install") } else { String::new() },
+        format!(
+            "- Latest version: {}",
+            if latest.is_empty() {
+                "unavailable"
+            } else {
+                &latest
+            }
+        ),
+        format!(
+            "- Update available: {}",
+            if !error.is_empty() {
+                "unknown"
+            } else if update {
+                "yes"
+            } else {
+                "no"
+            }
+        ),
+        if error.is_empty() {
+            String::new()
+        } else {
+            format!("- Check status: {error}")
+        },
+        if update {
+            format!("- Update command: npx -y {PACKAGE}@latest install")
+        } else {
+            String::new()
+        },
     ];
-    Ok(lines.into_iter().filter(|l| !l.is_empty()).collect::<Vec<_>>().join("\n"))
+    Ok(lines
+        .into_iter()
+        .filter(|l| !l.is_empty())
+        .collect::<Vec<_>>()
+        .join("\n"))
 }
 
 async fn latest_version() -> Result<String, String> {
-    let http = reqwest::Client::builder().timeout(Duration::from_secs(10)).build().map_err(|e| e.to_string())?;
+    let http = reqwest::Client::builder()
+        .timeout(Duration::from_secs(10))
+        .build()
+        .map_err(|e| e.to_string())?;
     let res = http
         .get(format!("https://registry.npmjs.org/{PACKAGE}/latest"))
         .send()
@@ -55,5 +89,9 @@ async fn latest_version() -> Result<String, String> {
         return Err(format!("Registry responded with {}", res.status().as_u16()));
     }
     let body: Value = res.json().await.map_err(|e| e.to_string())?;
-    Ok(body.get("version").and_then(Value::as_str).unwrap_or_default().to_string())
+    Ok(body
+        .get("version")
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .to_string())
 }

@@ -19,7 +19,11 @@ pub async fn get_documents(a: &Args<'_>, ctx: &Ctx<'_>) -> ToolResult {
                     "  {}. {}{} ({})\n     ID: {}\n     File: {}",
                     i + 1,
                     cv.str_of("name").unwrap_or_default(),
-                    if cv.truthy("isPrimary") { " [PRIMARY]" } else { "" },
+                    if cv.truthy("isPrimary") {
+                        " [PRIMARY]"
+                    } else {
+                        ""
+                    },
                     date(cv.str_of("createdOnUtc").unwrap_or_default()),
                     cv.str_of("id").unwrap_or_default(),
                     cv.str_of("fileUrl").unwrap_or("n/a"),
@@ -49,38 +53,68 @@ pub async fn get_documents(a: &Args<'_>, ctx: &Ctx<'_>) -> ToolResult {
 }
 
 pub async fn get_document(a: &Args<'_>, ctx: &Ctx<'_>) -> ToolResult {
-    let Some(doc) = ctx.api.get_data(&format!("/api/v2/documents/{}", seg(a.req("document_id")))).await? else {
+    let Some(doc) = ctx
+        .api
+        .get_data(&format!("/api/v2/documents/{}", seg(a.req("document_id"))))
+        .await?
+    else {
         return Ok("Document not found.".into());
     };
     Ok(lines(vec![
-        Some(format!("Document: {}", doc.str_of("name").unwrap_or_default())),
+        Some(format!(
+            "Document: {}",
+            doc.str_of("name").unwrap_or_default()
+        )),
         doc.text("type").map(|v| format!("Type: {v}")),
-        Some(format!("Created: {}", date(doc.str_of("createdOnUtc").unwrap_or_default()))),
-        doc.text("updatedOnUtc").map(|v| format!("Updated: {}", date(v))),
+        Some(format!(
+            "Created: {}",
+            date(doc.str_of("createdOnUtc").unwrap_or_default())
+        )),
+        doc.text("updatedOnUtc")
+            .map(|v| format!("Updated: {}", date(v))),
         doc.text("content").map(|v| format!("\nContent:\n{v}")),
         Some(format!("ID: {}", doc.str_of("id").unwrap_or_default())),
     ]))
 }
 
 pub async fn delete_document(a: &Args<'_>, ctx: &Ctx<'_>) -> ToolResult {
-    ctx.api.delete(&format!("/api/v2/documents/{}", seg(a.req("document_id")))).await?;
+    ctx.api
+        .delete(&format!("/api/v2/documents/{}", seg(a.req("document_id"))))
+        .await?;
     Ok("Document deleted successfully.".into())
 }
 
 pub async fn rename_document(a: &Args<'_>, ctx: &Ctx<'_>) -> ToolResult {
     ctx.api
-        .put(&format!("/api/v2/documents/{}/name", seg(a.req("document_id"))), Some(&json!({ "name": a.req("name") })))
+        .put(
+            &format!("/api/v2/documents/{}/name", seg(a.req("document_id"))),
+            Some(&json!({ "name": a.req("name") })),
+        )
         .await?;
-    Ok(format!("Document renamed to \"{}\" successfully.", a.req("name")))
+    Ok(format!(
+        "Document renamed to \"{}\" successfully.",
+        a.req("name")
+    ))
 }
 
 pub async fn set_default_cv(a: &Args<'_>, ctx: &Ctx<'_>) -> ToolResult {
     let id = a.req("document_id");
-    let res = ctx.api.put(&format!("/api/v2/documents/{}/primary", seg(id)), None).await?;
+    let res = ctx
+        .api
+        .put(&format!("/api/v2/documents/{}/primary", seg(id)), None)
+        .await?;
     if error_code(&res).is_some() {
-        return Err(ToolError(res.text("message").unwrap_or("Failed to set primary CV").to_string()));
+        return Err(ToolError(
+            res.text("message")
+                .unwrap_or("Failed to set primary CV")
+                .to_string(),
+        ));
     }
-    let name = data(res).and_then(|d| d.text("name").map(str::to_string)).unwrap_or_else(|| id.to_string());
-    Ok(serde_json::to_string(&json!({ "success": true, "documentName": name })).unwrap_or_default())
+    let name = data(res)
+        .and_then(|d| d.text("name").map(str::to_string))
+        .unwrap_or_else(|| id.to_string());
+    Ok(
+        serde_json::to_string(&json!({ "success": true, "documentName": name }))
+            .unwrap_or_default(),
+    )
 }
-

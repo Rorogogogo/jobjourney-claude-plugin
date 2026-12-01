@@ -8,7 +8,11 @@ use crate::fmt::num;
 fn job_body(a: &Args<'_>) -> Map<String, Value> {
     let mut job = Map::new();
     job.insert("name".into(), json!(a.req("job_title")));
-    for (key, arg) in [("companyName", "company"), ("description", "description"), ("requiredSkills", "required_skills")] {
+    for (key, arg) in [
+        ("companyName", "company"),
+        ("description", "description"),
+        ("requiredSkills", "required_skills"),
+    ] {
         if let Some(v) = a.v(arg) {
             job.insert(key.into(), v.clone());
         }
@@ -17,7 +21,8 @@ fn job_body(a: &Args<'_>) -> Map<String, Value> {
 }
 
 fn failure(prefix: &str, envelope: &Value) -> Option<String> {
-    error_code(envelope).map(|code| format!("{prefix}: {}", envelope.text("message").unwrap_or(code)))
+    error_code(envelope)
+        .map(|code| format!("{prefix}: {}", envelope.text("message").unwrap_or(code)))
 }
 
 pub async fn evaluate_job_fit(a: &Args<'_>, ctx: &Ctx<'_>) -> ToolResult {
@@ -25,7 +30,13 @@ pub async fn evaluate_job_fit(a: &Args<'_>, ctx: &Ctx<'_>) -> ToolResult {
     if let Some(id) = a.s("job_id") {
         job.insert("id".into(), json!(id));
     }
-    let res = ctx.api.post("/api/v2/ai/job-fit-evaluations", Some(&json!({ "job": job }))).await?;
+    let res = ctx
+        .api
+        .post(
+            "/api/v2/ai/job-fit-evaluations",
+            Some(&json!({ "job": job })),
+        )
+        .await?;
     if let Some(f) = failure("Evaluation failed", &res) {
         return Ok(f);
     }
@@ -35,7 +46,9 @@ pub async fn evaluate_job_fit(a: &Args<'_>, ctx: &Ctx<'_>) -> ToolResult {
     let title = format!(
         "Job Fit Evaluation: {}{}",
         a.req("job_title"),
-        a.s("company").map(|c| format!(" at {c}")).unwrap_or_default()
+        a.s("company")
+            .map(|c| format!(" at {c}"))
+            .unwrap_or_default()
     );
     Ok(evaluation_lines(title, &eval, ["+", "-", "*"]))
 }
@@ -45,7 +58,10 @@ pub async fn generate_cover_letter(a: &Args<'_>, ctx: &Ctx<'_>) -> ToolResult {
     if let Some(id) = a.s("job_id") {
         body["jobId"] = json!(id);
     }
-    let res = ctx.api.post("/api/v2/ai/cover-letters", Some(&body)).await?;
+    let res = ctx
+        .api
+        .post("/api/v2/ai/cover-letters", Some(&body))
+        .await?;
     if let Some(f) = failure("Cover letter generation failed", &res) {
         return Ok(f);
     }
@@ -59,15 +75,27 @@ pub async fn generate_cover_letter(a: &Args<'_>, ctx: &Ctx<'_>) -> ToolResult {
 pub async fn generate_coffee_chat_suggestions(a: &Args<'_>, ctx: &Ctx<'_>) -> ToolResult {
     let res = ctx
         .api
-        .post("/api/v2/ai/coffee-chat-suggestions", Some(&json!({ "receiverId": a.req("receiver_id") })))
+        .post(
+            "/api/v2/ai/coffee-chat-suggestions",
+            Some(&json!({ "receiverId": a.req("receiver_id") })),
+        )
         .await?;
     if let Some(f) = failure("Failed to generate suggestions", &res) {
         return Ok(f);
     }
     Ok(match data(res) {
         Some(Value::Array(list)) => {
-            let mut out = vec!["Coffee Chat Introduction Suggestions:".to_string(), String::new()];
-            out.extend(list.iter().enumerate().map(|(i, s)| format!("{}. {}", i + 1, s.as_str().map(str::to_string).unwrap_or_else(|| num(s)))));
+            let mut out = vec![
+                "Coffee Chat Introduction Suggestions:".to_string(),
+                String::new(),
+            ];
+            out.extend(list.iter().enumerate().map(|(i, s)| {
+                format!(
+                    "{}. {}",
+                    i + 1,
+                    s.as_str().map(str::to_string).unwrap_or_else(|| num(s))
+                )
+            }));
             out.join("\n")
         }
         Some(Value::String(s)) if !s.is_empty() => s,

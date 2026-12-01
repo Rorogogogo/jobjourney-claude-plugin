@@ -11,7 +11,9 @@ pub struct Progress {
 
 impl Progress {
     pub fn new(peer: Peer<RoleServer>, token: Option<ProgressToken>) -> Self {
-        Self { target: token.map(|t| (peer, t)) }
+        Self {
+            target: token.map(|t| (peer, t)),
+        }
     }
 
     /// Sends a progress update when the client asked for them; otherwise does nothing.

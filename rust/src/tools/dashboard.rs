@@ -23,9 +23,22 @@ pub async fn get_dashboard_stats(ctx: &Ctx<'_>) -> ToolResult {
                 n(js, "finalInterview")
             )
         }),
-        js.map(|js| format!("  Offers: {} | Rejected: {} | Starred: {}", n(js, "offer"), n(js, "rejected"), n(js, "starred"))),
+        js.map(|js| {
+            format!(
+                "  Offers: {} | Rejected: {} | Starred: {}",
+                n(js, "offer"),
+                n(js, "rejected"),
+                n(js, "starred")
+            )
+        }),
         sm.map(|sm| format!("Scraping: {} jobs scraped", n(sm, "totalJobsScraped"))),
-        ds.map(|ds| format!("Documents: {} CVs, {} cover letters", n(ds, "totalCvs"), n(ds, "totalCoverLetters"))),
+        ds.map(|ds| {
+            format!(
+                "Documents: {} CVs, {} cover letters",
+                n(ds, "totalCvs"),
+                n(ds, "totalCoverLetters")
+            )
+        }),
         pm.map(|pm| format!("Portfolio: {} visits", n(pm, "visitCount"))),
     ]))
 }

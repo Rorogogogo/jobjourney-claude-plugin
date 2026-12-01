@@ -23,12 +23,23 @@ pub async fn get_scraping_stats(ctx: &Ctx<'_>) -> ToolResult {
             )
         })
         .collect();
-    let total = if res.truthy("totalCount") { num(&res["totalCount"]) } else { list.len().to_string() };
-    Ok(format!("Scraping Statistics ({total} entries):\n\n{}", text.join("\n\n")))
+    let total = if res.truthy("totalCount") {
+        num(&res["totalCount"])
+    } else {
+        list.len().to_string()
+    };
+    Ok(format!(
+        "Scraping Statistics ({total} entries):\n\n{}",
+        text.join("\n\n")
+    ))
 }
 
 pub async fn get_scraping_stats_aggregated(ctx: &Ctx<'_>) -> ToolResult {
-    let Some(d) = ctx.api.get_data("/api/v2/scraping-statistics/aggregated").await? else {
+    let Some(d) = ctx
+        .api
+        .get_data("/api/v2/scraping-statistics/aggregated")
+        .await?
+    else {
         return Ok("Could not retrieve aggregated scraping statistics.".into());
     };
     Ok(format!(

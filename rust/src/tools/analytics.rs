@@ -18,7 +18,13 @@ pub async fn get_portfolio_visits(ctx: &Ctx<'_>) -> ToolResult {
 }
 
 pub async fn get_portfolio_analytics(a: &Args<'_>, ctx: &Ctx<'_>) -> ToolResult {
-    let data = ctx.api.get_data(&format!("/api/v2/report-tracking/analytics/{}", seg(a.req("report_slug")))).await?;
+    let data = ctx
+        .api
+        .get_data(&format!(
+            "/api/v2/report-tracking/analytics/{}",
+            seg(a.req("report_slug"))
+        ))
+        .await?;
     Ok(match data {
         None | Some(Value::Bool(false)) => "Could not retrieve portfolio analytics.".into(),
         Some(Value::String(s)) if s.is_empty() => "Could not retrieve portfolio analytics.".into(),

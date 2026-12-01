@@ -18,9 +18,31 @@ permissions:
   id-token: write
 
 jobs:
-  publish:
+  # The version this run publishes: the next patch on push, master's own on dispatch.
+  version:
     runs-on: ubuntu-latest
     if: "github.event_name == 'workflow_dispatch' || !startsWith(github.event.head_commit.message, 'chore: bump version')"
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        run: |
+          if [ "${{ github.event_name }}" = "push" ]; then
+            npm version patch --no-git-tag-version >/dev/null
+          fi
+          echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+
+  # The native MCP server for each platform, stamped with that version.
+  binaries:
+    needs: version
+    uses: ./.github/workflows/native.yml
+    with:
+      version: ${{ needs.version.outputs.version }}
+
+  publish:
+    needs: [version, binaries]
+    runs-on: ubuntu-latest
 
     steps:
       - uses: actions/checkout@v4
@@ -47,6 +69,22 @@ jobs:
       - name: Run tests
         run: npm test
 
+      - name: Collect native binaries
+        uses: actions/download-artifact@v4
+        with:
+          pattern: native-*
+          path: native
+          merge-multiple: true
+
+      - name: Check native binaries
+        run: |
+          chmod +x native/*/jobjourney-mcp || true
+          ls -la native/*
+          for p in darwin-arm64 darwin-x64 linux-x64 linux-arm64 win32-x64; do
+            test -n "$(ls native/$p 2>/dev/null)" || { echo "missing native/$p"; exit 1; }
+          done
+          ./native/linux-x64/jobjourney-mcp --version | grep -q " ${{ needs.version.outputs.version }}$"
+
       # Committed and tagged here, pushed only after npm has the version.
       - name: Bump patch version
         if: github.event_name == 'push'
@@ -55,9 +93,10 @@ jobs:
           git config user.email "github-actions[bot]@users.noreply.github.com"
           npm version patch --no-git-tag-version
           NEW_VERSION=$(node -p "require('./package.json').version")
+          test "$NEW_VERSION" = "${{ needs.version.outputs.version }}"
           sed -i "s/export const PLUGIN_VERSION = .*/export const PLUGIN_VERSION = \"$NEW_VERSION\";/" src/version.ts
           npm run build
-          git add package.json package-lock.json src/version.ts
+          git add package.json package-lock.json src/version.ts dist
           git commit -m "chore: bump version to $NEW_VERSION"
           git tag "v$NEW_VERSION"
 
