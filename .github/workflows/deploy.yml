@@ -154,3 +154,63 @@ jobs:
         env:
           CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
         run: cargo publish --locked
+
+  # A GitHub release for the version: notes from the merged pull requests since the last tag,
+  # and the native binaries for anyone not using npm or cargo. The website's AI Lab page lists
+  # these releases.
+  release:
+    needs: [version, publish]
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Tag and release exist?
+        id: check
+        run: |
+          git fetch --tags --force
+          if ! git rev-parse -q --verify "refs/tags/v$VERSION" >/dev/null; then
+            echo "no tag v$VERSION (a dispatch run without a bump): nothing to release"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          elif gh release view "v$VERSION" >/dev/null 2>&1; then
+            echo "release v$VERSION already exists"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/download-artifact@v4
+        if: steps.check.outputs.skip != 'true'
+        with:
+          pattern: native-*
+          path: native
+          merge-multiple: true
+      - name: Create the release
+        if: steps.check.outputs.skip != 'true'
+        run: |
+          mkdir dist-release
+          for dir in native/*/; do
+            p=$(basename "$dir")
+            chmod +x "$dir"jobjourney-mcp* || true
+            if [ "$p" = win32-x64 ]; then
+              (cd "$dir" && zip -q "$GITHUB_WORKSPACE/dist-release/jobjourney-mcp-$VERSION-$p.zip" jobjourney-mcp.exe)
+            else
+              tar -czf "dist-release/jobjourney-mcp-$VERSION-$p.tar.gz" -C "$dir" jobjourney-mcp
+            fi
+          done
+          (cd dist-release && sha256sum * > SHA256SUMS)
+          PREV=$(git describe --tags --abbrev=0 "v$VERSION^" 2>/dev/null || true)
+          cat > notes.md <<NOTES
+          Install or update:
+
+          \`\`\`sh
+          npx -y jobjourney-claude-plugin@$VERSION install   # switches your MCP hosts to the native server
+          cargo install jobjourney-mcp --version $VERSION    # or build it with Rust
+          \`\`\`
+
+          Binaries below are the native MCP server for each platform.
+
+          NOTES
+          gh release create "v$VERSION" dist-release/* \
+            --title "v$VERSION" --verify-tag --generate-notes --notes-file notes.md \
+            ${PREV:+--notes-start-tag "$PREV"}
