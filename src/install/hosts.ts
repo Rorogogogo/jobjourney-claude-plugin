@@ -18,20 +18,45 @@ export function isJobJourneyEntry(name: string, entry: unknown): entry is Server
   const e = entry as ServerEntry;
   if (typeof e.command !== "string") return false;
   const words = [e.command, ...(Array.isArray(e.args) ? e.args : [])].join(" ");
-  return words.includes(PACKAGE) || /jobjourney-mcp(\.exe)?$/.test(e.command) || (name === "jobjourney" && /dist[\\/]index\.js/.test(words));
+  return (
+    words.includes(PACKAGE) ||
+    /jobjourney-mcp(\.exe)?(\s|$)/.test(words) ||
+    (name === "jobjourney" && /dist[\\/]index\.js/.test(words))
+  );
 }
 
-/** The entry rewritten to launch `binary` directly. Keeps env and any host-specific fields. */
+/**
+ * A launcher in front of the server, `<wrapper> ... -- <server command>` (e.g.
+ * `keymule exec jobjourney -- npx -y jobjourney-claude-plugin`, which injects the API key):
+ * the part up to and including `--`, kept as it is. `null` when the entry runs the server directly.
+ */
+export function wrapperOf(entry: ServerEntry): { command: string; args: string[] } | null {
+  const args = Array.isArray(entry.args) ? entry.args : [];
+  const sep = args.indexOf("--");
+  if (sep < 0) return null;
+  const inner = args.slice(sep + 1).join(" ");
+  const runsUs = inner.includes(PACKAGE) || /jobjourney-mcp(\.exe)?(\s|$)/.test(inner) || /dist[\\/]index\.js/.test(inner);
+  return runsUs ? { command: entry.command, args: args.slice(0, sep + 1) } : null;
+}
+
+function withServer(entry: ServerEntry, server: string[]): Pick<ServerEntry, "command" | "args"> {
+  const wrapper = wrapperOf(entry);
+  if (wrapper) return { command: wrapper.command, args: [...wrapper.args, ...server] };
+  return { command: server[0], args: server.slice(1) };
+}
+
+/** The entry rewritten to launch `binary` directly. Keeps env, a launcher like `keymule exec`,
+ * and any host-specific fields. */
 export function toNative(entry: ServerEntry, binary: string): ServerEntry {
-  const { args: _args, env, ...rest } = entry;
+  const { args: _args, command: _command, env, ...rest } = entry;
   const cleanEnv = { ...(env ?? {}) };
   delete cleanEnv.TRANSPORT; // stdio only; the binary ignores it
-  return { ...rest, command: binary, args: [], ...(Object.keys(cleanEnv).length ? { env: cleanEnv } : {}) };
+  return { ...rest, ...withServer(entry, [binary]), ...(Object.keys(cleanEnv).length ? { env: cleanEnv } : {}) };
 }
 
 export function toNpx(entry: ServerEntry): ServerEntry {
-  const { args: _args, ...rest } = entry;
-  return { ...rest, ...NPX_ENTRY };
+  const { args: _args, command: _command, ...rest } = entry;
+  return { ...rest, ...withServer(entry, [NPX_ENTRY.command, ...NPX_ENTRY.args]) };
 }
 
 export interface Change {

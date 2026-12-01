@@ -51,17 +51,21 @@ npx -y jobjourney-claude-plugin@latest install --revert   # back to npx
 
 `install`:
 
-1. copies the binary for this machine to `~/.jobjourney/bin/<version>/`;
+1. copies the binary for this machine to `~/.jobjourney/bin/jobjourney-mcp` (one path for every
+   version, so configs and launchers that approve a program by path keep working; the binary it
+   replaces stays as `jobjourney-mcp.previous`);
 2. copies the package and its dependencies to `~/.jobjourney/runtime/<version>/` for the desktop
    service (so clearing the npx cache does not break it), and records the Node that ran the
    installer in `~/.jobjourney/install.json`;
 3. stops a desktop service of another version (the next session starts the new one);
-4. points every existing JobJourney entry at the binary, keeping its environment (API URL and key):
+4. points every existing JobJourney entry at the binary, keeping its environment (API URL and key)
+   and any launcher in front of the server (`keymule exec jobjourney -- ...` stays, only the part
+   after `--` changes):
    Claude Code (user and project scopes, through `claude mcp remove` + `claude mcp add-json`),
    Claude Desktop, Cursor (`~/.cursor/mcp.json`) and Codex (`~/.codex/config.toml`). Files are
    backed up as `*.jobjourney-backup`. On Windows the Claude Code commands are printed to run.
 
-It keeps the previous version's binary and runtime for rollback. Run `install` again after
+It keeps the previous binary and runtime for rollback. Run `install` again after
 upgrading Node to a new major version (the desktop service's SQLite module is built for it).
 
 Platforms: macOS arm64 and x64, Linux x64 and arm64 (static musl builds), Windows x64.

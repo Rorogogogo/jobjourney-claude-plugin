@@ -47,6 +47,29 @@ describe("toNative / toNpx", () => {
   });
 });
 
+describe("launchers in front of the server", () => {
+  const wrapped = {
+    command: "keymule",
+    args: ["exec", "jobjourney", "--env", "JOBJOURNEY_API_KEY", "--", "npx", "-y", "jobjourney-claude-plugin"],
+    env: { JOBJOURNEY_API_URL: "https://server.jobjourney.me" },
+  };
+
+  it("keeps keymule exec and swaps only the server command", () => {
+    const native = toNative(wrapped, BIN);
+    expect(native).toEqual({
+      command: "keymule",
+      args: ["exec", "jobjourney", "--env", "JOBJOURNEY_API_KEY", "--", BIN],
+      env: { JOBJOURNEY_API_URL: "https://server.jobjourney.me" },
+    });
+    expect(isJobJourneyEntry("jobjourney", native)).toBe(true);
+    expect(toNpx(native)).toEqual({ ...wrapped, args: [...wrapped.args.slice(0, 5), "npx", "-y", "jobjourney-claude-plugin@latest"] });
+  });
+
+  it("leaves a launcher for another server alone", () => {
+    expect(isJobJourneyEntry("x", { command: "keymule", args: ["exec", "notion", "--", "npx", "notion-mcp"] })).toBe(false);
+  });
+});
+
 describe("rewriteMcpServers", () => {
   it("rewrites only JobJourney entries and reports each change", () => {
     const servers: Record<string, unknown> = { jobjourney: { ...npxEntry }, other: { command: "uvx", args: ["x"] } };

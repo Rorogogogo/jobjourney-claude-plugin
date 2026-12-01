@@ -26,28 +26,39 @@ function dataDir() {
     const home = process.env.JOBJOURNEY_HOME || os.homedir();
     return path.join(home, ".jobjourney");
 }
-/** Copies the binary for this machine to ~/.jobjourney/bin/<version>/. */
+/**
+ * Copies the binary for this machine to one stable path, ~/.jobjourney/bin/jobjourney-mcp, so
+ * host configs (and launchers such as keymule that approve a program by path) survive upgrades.
+ * The binary it replaces is kept as jobjourney-mcp.previous for rollback.
+ */
 function installBinary(dryRun) {
     const source = path.join(pkgRoot, "native", platformKey(), binaryName());
     if (!existsSync(source)) {
         throw new Error(`This package has no native binary for ${platformKey()}. Supported: ${listPlatforms().join(", ") || "none"}. ` +
             `Keep using the npx configuration.`);
     }
-    const target = path.join(dataDir(), "bin", PLUGIN_VERSION, binaryName());
+    const dir = path.join(dataDir(), "bin");
+    const target = path.join(dir, binaryName());
     if (dryRun)
         return target;
-    mkdirSync(path.dirname(target), { recursive: true });
+    mkdirSync(dir, { recursive: true });
     const tmp = `${target}.tmp-${process.pid}`;
     copyFileSync(source, tmp);
     chmodSync(tmp, 0o755);
-    renameSync(tmp, target);
-    // macOS marks downloaded files; a copied binary from the npm cache is not quarantined, but be safe.
     if (process.platform === "darwin")
-        spawnSync("xattr", ["-d", "com.apple.quarantine", target], { stdio: "ignore" });
-    const version = spawnSync(target, ["--version"], { encoding: "utf-8" });
+        spawnSync("xattr", ["-d", "com.apple.quarantine", tmp], { stdio: "ignore" });
+    const version = spawnSync(tmp, ["--version"], { encoding: "utf-8" });
     if (version.status !== 0) {
-        throw new Error(`The installed binary did not run: ${version.stderr || version.error?.message || "unknown error"}`);
+        rmSync(tmp, { force: true });
+        throw new Error(`The binary did not run here: ${version.stderr || version.error?.message || "unknown error"}`);
     }
+    const previous = path.join(dir, process.platform === "win32" ? "jobjourney-mcp.previous.exe" : "jobjourney-mcp.previous");
+    if (existsSync(target)) {
+        // Windows can rename a running executable but not replace it; elsewhere this is atomic too.
+        rmSync(previous, { force: true });
+        renameSync(target, previous);
+    }
+    renameSync(tmp, target);
     return target;
 }
 function listPlatforms() {
@@ -230,7 +241,6 @@ export async function runInstall(argv) {
                 desktopEntry,
                 installedAt: new Date().toISOString(),
             });
-            pruneOldVersions(path.join(dataDir(), "bin"));
             pruneOldVersions(path.join(dataDir(), "runtime"));
         }
         const restarted = restartDesktopService(options.dryRun);
@@ -249,7 +259,7 @@ export async function runInstall(argv) {
         log("No JobJourney MCP entries found to update.");
         if (!options.revert) {
             log("Add one, for example in Claude Code:");
-            log(`  claude mcp add jobjourney -e JOBJOURNEY_API_URL=https://server.jobjourney.me -e JOBJOURNEY_API_KEY=<your key> -- ${JSON.stringify(path.join(dataDir(), "bin", PLUGIN_VERSION, binaryName()))}`);
+            log(`  claude mcp add jobjourney -e JOBJOURNEY_API_URL=https://server.jobjourney.me -e JOBJOURNEY_API_KEY=<your key> -- ${JSON.stringify(path.join(dataDir(), "bin", binaryName()))}`);
         }
     }
     else {

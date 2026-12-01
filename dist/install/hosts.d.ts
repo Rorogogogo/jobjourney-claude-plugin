@@ -12,7 +12,17 @@ export declare const NPX_ENTRY: {
 };
 /** An entry that runs this plugin: through npx/node, or already the native binary. */
 export declare function isJobJourneyEntry(name: string, entry: unknown): entry is ServerEntry;
-/** The entry rewritten to launch `binary` directly. Keeps env and any host-specific fields. */
+/**
+ * A launcher in front of the server, `<wrapper> ... -- <server command>` (e.g.
+ * `keymule exec jobjourney -- npx -y jobjourney-claude-plugin`, which injects the API key):
+ * the part up to and including `--`, kept as it is. `null` when the entry runs the server directly.
+ */
+export declare function wrapperOf(entry: ServerEntry): {
+    command: string;
+    args: string[];
+} | null;
+/** The entry rewritten to launch `binary` directly. Keeps env, a launcher like `keymule exec`,
+ * and any host-specific fields. */
 export declare function toNative(entry: ServerEntry, binary: string): ServerEntry;
 export declare function toNpx(entry: ServerEntry): ServerEntry;
 export interface Change {
