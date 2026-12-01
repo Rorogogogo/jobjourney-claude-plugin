@@ -56,9 +56,10 @@ jobs:
           node-version: '24'
           registry-url: 'https://registry.npmjs.org'
 
-      # Trusted publishing needs npm 11.5.1 or newer.
+      # Trusted publishing needs npm 11.5.1 or newer. Not npm 12: it skips install scripts
+      # by default, so better-sqlite3 has no native module and the tests fail.
       - name: Update npm
-        run: npm install -g npm@latest
+        run: npm install -g npm@11
 
       - name: Install dependencies
         run: npm ci
@@ -95,8 +96,12 @@ jobs:
           NEW_VERSION=$(node -p "require('./package.json').version")
           test "$NEW_VERSION" = "${{ needs.version.outputs.version }}"
           sed -i "s/export const PLUGIN_VERSION = .*/export const PLUGIN_VERSION = \"$NEW_VERSION\";/" src/version.ts
+          # The crate carries the same version (first `version =` line is the package's).
+          perl -0pi -e "s/^version = \"[^\"]*\"/version = \"$NEW_VERSION\"/m" rust/Cargo.toml
+          perl -0pi -e "s/(name = \"jobjourney-mcp\"\nversion = )\"[^\"]*\"/\$1\"$NEW_VERSION\"/" rust/Cargo.lock
+          grep -q "^version = \"$NEW_VERSION\"" rust/Cargo.toml
           npm run build
-          git add package.json package-lock.json src/version.ts dist
+          git add package.json package-lock.json src/version.ts dist rust/Cargo.toml rust/Cargo.lock
           git commit -m "chore: bump version to $NEW_VERSION"
           git tag "v$NEW_VERSION"
 
@@ -115,3 +120,97 @@ jobs:
         run: |
           git push
           git push --tags
+
+  # The same version on crates.io (`cargo install jobjourney-mcp`). Its own job, so a crates.io
+  # problem never holds up npm; re-run it alone if it fails. Uses crates.io trusted publishing:
+  # set up once on crates.io (crate settings, Trusted Publishing: this repo, deploy.yml).
+  crate:
+    needs: [version, publish]
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: rust
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'push' && format('v{0}', needs.version.outputs.version) || github.sha }}
+      - name: Already on crates.io?
+        id: check
+        run: |
+          VERSION="${{ needs.version.outputs.version }}"
+          grep -q "^version = \"$VERSION\"" Cargo.toml || { echo "Cargo.toml is not at $VERSION"; exit 1; }
+          if curl -sfA "jobjourney-claude-plugin CI" "https://crates.io/api/v1/crates/jobjourney-mcp/$VERSION" >/dev/null; then
+            echo "jobjourney-mcp $VERSION is already on crates.io"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Rust toolchain
+        if: steps.check.outputs.skip != 'true'
+        run: rustup toolchain install stable --profile minimal
+      - uses: rust-lang/crates-io-auth-action@v1
+        if: steps.check.outputs.skip != 'true'
+        id: auth
+      - name: Publish to crates.io
+        if: steps.check.outputs.skip != 'true'
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
+        run: cargo publish --locked
+
+  # A GitHub release for the version: notes from the merged pull requests since the last tag,
+  # and the native binaries for anyone not using npm or cargo. The website's AI Lab page lists
+  # these releases.
+  release:
+    needs: [version, publish]
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Tag and release exist?
+        id: check
+        run: |
+          git fetch --tags --force
+          if ! git rev-parse -q --verify "refs/tags/v$VERSION" >/dev/null; then
+            echo "no tag v$VERSION (a dispatch run without a bump): nothing to release"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          elif gh release view "v$VERSION" >/dev/null 2>&1; then
+            echo "release v$VERSION already exists"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/download-artifact@v4
+        if: steps.check.outputs.skip != 'true'
+        with:
+          pattern: native-*
+          path: native
+          merge-multiple: true
+      - name: Create the release
+        if: steps.check.outputs.skip != 'true'
+        run: |
+          mkdir dist-release
+          for dir in native/*/; do
+            p=$(basename "$dir")
+            chmod +x "$dir"jobjourney-mcp* || true
+            if [ "$p" = win32-x64 ]; then
+              (cd "$dir" && zip -q "$GITHUB_WORKSPACE/dist-release/jobjourney-mcp-$VERSION-$p.zip" jobjourney-mcp.exe)
+            else
+              tar -czf "dist-release/jobjourney-mcp-$VERSION-$p.tar.gz" -C "$dir" jobjourney-mcp
+            fi
+          done
+          (cd dist-release && sha256sum * > SHA256SUMS)
+          PREV=$(git describe --tags --abbrev=0 "v$VERSION^" 2>/dev/null || true)
+          cat > notes.md <<NOTES
+          Install or update:
+
+          \`\`\`sh
+          npx -y jobjourney-claude-plugin@$VERSION install   # switches your MCP hosts to the native server
+          cargo install jobjourney-mcp --version $VERSION    # or build it with Rust
+          \`\`\`
+
+          Binaries below are the native MCP server for each platform.
+
+          NOTES
+          gh release create "v$VERSION" dist-release/* \
+            --title "v$VERSION" --verify-tag --generate-notes --notes-file notes.md \
+            ${PREV:+--notes-start-tag "$PREV"}
